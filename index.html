@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Music Theory Hub</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0f172a;color:#f1f5f9;font-family:'Inter',sans-serif;min-height:100vh}
+  input,button{font-family:'Inter',sans-serif}
+  button{cursor:pointer}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:#1e293b}
+  ::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+
+[data-theme="light"] body { background: #f1f5f9; color: #0f172a; }
+[data-theme="light"] { --bg: #f1f5f9; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; }
+
+.music-theme-btn {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 999;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  color: #f1f5f9;
+  font-size: 1.1rem;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+[data-theme="light"] .music-theme-btn {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<button class="music-theme-btn" onclick="toggleMusicTheme()" id="music-theme-btn">🌙</button>
+
+<script>
+(function(){const o=console.warn;console.warn=function(...a){if(a[0]&&typeof a[0]==='string'&&(a[0].includes('Babel')||a[0].includes('transpile')||a[0].includes('production')))return;o.apply(console,a);};})();
+</script>
+
+<script type="text/babel" data-presets="react" data-plugins="">
+const {useState,useMemo}=React;
+const NOTES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const ENHARMONICS={"C#":"Db","D#":"Eb","F#":"Gb","G#":"Ab","A#":"Bb","Db":"C#","Eb":"D#","Gb":"F#","Ab":"G#","Bb":"A#"};
+const NI=n=>{const m={"Db":1,"Eb":3,"Fb":4,"Gb":6,"Ab":8,"Bb":10,"Cb":11};return NOTES.indexOf(n)!==-1?NOTES.indexOf(n):(m[n]??-1);};
+const NN=i=>NOTES[((i%12)+12)%12];
+const ICOLS=["#f97316","#34d399","#60a5fa","#facc15","#a78bfa","#fb923c","#e879f9","#4ade80","#38bdf8","#f87171","#c084fc","#94a3b8"];
+const ROOT_WHITES=["C","D","E","F","G","A","B"];
+const ROOT_SHARPS=["C#","D#","F#","G#","A#"];
+const ROOT_FLATS=["Db","Eb","Gb","Ab","Bb"];
+
+const CHORD_GROUPS_PIANO=[
+  {label:"Triads",     types:[["","Major"],["m","Minor"],["dim","Dim"],["aug","Aug"],["b5","Maj♭5"]]},
+  {label:"Suspended",  types:[["sus2","Sus2"],["sus4","Sus4"],["5","Power"]]},
+  {label:"6th",        types:[["6","Maj6"],["m6","Min6"],["6/9","6/9"],["m6/9","m6/9"]]},
+  {label:"7th",        types:[["7","Dom7"],["maj7","Maj7"],["m7","Min7"],["mmaj7","mMaj7"],["dim7","Dim7"],["m7b5","ø7"],["aug7","Aug7"],["7b5","7♭5"],["maj7#5","Maj7#5"],["7sus4","7sus4"]]},
+  {label:"9th",        types:[["9","Dom9"],["maj9","Maj9"],["m9","Min9"],["add9","Add9"],["madd9","mAdd9"],["9sus4","9sus4"],["7b9","7♭9"],["7#9","7#9"],["7#11","7#11"]]},
+  {label:"11th/13th",  types:[["11","Dom11"],["maj11","Maj11"],["m11","Min11"],["13","Dom13"],["maj13","Maj13"],["m13","Min13"]]},
+];
+const CHORD_GROUPS_GUITAR=[
+  {label:"Triads",     types:[["","Major"],["m","Minor"],["dim","Dim"],["aug","Aug"]]},
+  {label:"Suspended",  types:[["sus2","Sus2"],["sus4","Sus4"],["5","Power"],["7sus4","7sus4"]]},
+  {label:"6th",        types:[["6","Maj6"],["m6","Min6"]]},
+  {label:"7th",        types:[["7","Dom7"],["maj7","Maj7"],["m7","Min7"],["mmaj7","mMaj7"],["dim7","Dim7"],["m7b5","ø7"],["aug7","Aug7"],["7b5","7♭5"]]},
+  {label:"9th",        types:[["9","Dom9"],["maj9","Maj9"],["m9","Min9"],["add9","Add9"],["madd9","mAdd9"],["7b9","7♭9"],["7#9","7#9"]]},
+];
+
+const CT={
+  "":      {f:[0,4,7],        iv:["R","M3","P5"],                 n:"Major",             t:"Root + Major 3rd (4 st) + Perfect 5th. The major 3rd defines its bright, stable sound."},
+  "m":     {f:[0,3,7],        iv:["R","m3","P5"],                 n:"Minor",             t:"Root + Minor 3rd (3 st) + Perfect 5th. One semitone flatter than major — darker, sadder quality."},
+  "dim":   {f:[0,3,6],        iv:["R","m3","d5"],                 n:"Diminished",        t:"Root + Minor 3rd + Diminished 5th (tritone). Stacked minor 3rds — highly unstable, craves resolution."},
+  "aug":   {f:[0,4,8],        iv:["R","M3","A5"],                 n:"Augmented",         t:"Root + Major 3rd + Augmented 5th. Stacked major 3rds. Ambiguous, unresolved, cinematic."},
+  "sus2":  {f:[0,2,7],        iv:["R","M2","P5"],                 n:"Sus2",              t:"Replaces the 3rd with a major 2nd. Open and floating — no major/minor quality."},
+  "sus4":  {f:[0,5,7],        iv:["R","P4","P5"],                 n:"Sus4",              t:"Replaces the 3rd with a perfect 4th. The 4th wants to resolve down to the 3rd."},
+  "5":     {f:[0,7],          iv:["R","P5"],                      n:"Power",             t:"Root + Perfect 5th only. No 3rd — raw, powerful, used in rock."},
+  "b5":    {f:[0,4,6],        iv:["R","M3","d5"],                 n:"Maj♭5",             t:"Major chord with flattened 5th (tritone). Maximum tension without minor colour."},
+  "6":     {f:[0,4,7,9],      iv:["R","M3","P5","M6"],            n:"Major 6",           t:"Major triad + major 6th. Warm and nostalgic."},
+  "m6":    {f:[0,3,7,9],      iv:["R","m3","P5","M6"],            n:"Minor 6",           t:"Minor triad + major 6th. Bittersweet and sophisticated."},
+  "6/9":   {f:[0,4,7,9,2],    iv:["R","M3","P5","M6","M9"],       n:"6/9",               t:"Major triad + 6th + 9th, no 7th. Lush and open — a jazz standard voicing."},
+  "m6/9":  {f:[0,3,7,9,2],    iv:["R","m3","P5","M6","M9"],       n:"Minor 6/9",         t:"Minor triad + 6th + 9th. Deep melancholic richness."},
+  "7":     {f:[0,4,7,10],     iv:["R","M3","P5","m7"],            n:"Dom 7",             t:"Major triad + minor 7th. The M3–m7 tritone creates strong tension resolving to the tonic."},
+  "maj7":  {f:[0,4,7,11],     iv:["R","M3","P5","M7"],            n:"Major 7",           t:"Major triad + major 7th (semitone below root). Lush and jazzy."},
+  "m7":    {f:[0,3,7,10],     iv:["R","m3","P5","m7"],            n:"Minor 7",           t:"Minor triad + minor 7th. The workhorse of jazz, soul, and R&B."},
+  "mmaj7": {f:[0,3,7,11],     iv:["R","m3","P5","M7"],            n:"Minor Maj7",        t:"Minor triad + major 7th. Dark and mysterious — spy movie music."},
+  "dim7":  {f:[0,3,6,9],      iv:["R","m3","d5","d7"],            n:"Dim 7",             t:"Four notes each a minor 3rd apart. Fully symmetrical — maximum tension."},
+  "m7b5":  {f:[0,3,6,10],     iv:["R","m3","d5","m7"],            n:"Half Dim (ø)",      t:"Minor 7th with diminished 5th. Standard ii chord in minor key ii–V–i progressions."},
+  "aug7":  {f:[0,4,8,10],     iv:["R","M3","A5","m7"],            n:"Aug 7 (7#5)",       t:"Dominant 7th with raised 5th. Extra tension — jazz and gospel."},
+  "7b5":   {f:[0,4,6,10],     iv:["R","M3","d5","m7"],            n:"Dom 7♭5",           t:"Dominant 7th with flattened 5th. Two tritones at once — extreme tension."},
+  "maj7#5":{f:[0,4,8,11],     iv:["R","M3","A5","M7"],            n:"Maj7#5",            t:"Major 7th with augmented 5th. Ethereal — impressionist harmony."},
+  "7sus4": {f:[0,5,7,10],     iv:["R","P4","P5","m7"],            n:"7sus4",             t:"Dominant 7th with sus4. Floaty, unresolved — funk and gospel."},
+  "9":     {f:[0,4,7,10,2],   iv:["R","M3","P5","m7","M9"],       n:"Dom 9",             t:"Dominant 7th + major 9th. Adds colour — jazz, R&B, funk."},
+  "maj9":  {f:[0,4,7,11,2],   iv:["R","M3","P5","M7","M9"],       n:"Major 9",           t:"Major 7th + major 9th. One of the lushest chords in jazz."},
+  "m9":    {f:[0,3,7,10,2],   iv:["R","m3","P5","m7","M9"],       n:"Minor 9",           t:"Minor 7th + major 9th. Dreamy and melancholic — neo-soul staple."},
+  "add9":  {f:[0,4,7,2],      iv:["R","M3","P5","M9"],            n:"Add9",              t:"Major triad + 9th, NO 7th. Brighter and simpler than maj9."},
+  "madd9": {f:[0,3,7,2],      iv:["R","m3","P5","M9"],            n:"m(add9)",           t:"Minor triad + 9th, no 7th. Adds warmth and openness."},
+  "9sus4": {f:[0,5,7,10,2],   iv:["R","P4","P5","m7","M9"],       n:"9sus4",             t:"9th chord with sus4 — floating, unresolved dominant sound."},
+  "7b9":   {f:[0,4,7,10,1],   iv:["R","M3","P5","m7","b9"],       n:"7♭9",               t:"Dominant 7th + minor 9th. Extreme tension — used over diminished scales."},
+  "7#9":   {f:[0,4,7,10,3],   iv:["R","M3","P5","m7","#9"],       n:"7#9 (Hendrix)",     t:"Dominant 7th + augmented 9th. Both major AND minor 3rd simultaneously."},
+  "7#11":  {f:[0,4,7,10,6],   iv:["R","M3","P5","m7","A11"],      n:"7#11 (Lydian Dom)", t:"Dominant 7th + augmented 11th. Lydian Dominant — bright, otherworldly."},
+  "11":    {f:[0,4,7,10,2,5], iv:["R","M3","P5","m7","M9","P11"], n:"Dom 11",            t:"Full dominant 11th. Often voiced without the 3rd."},
+  "maj11": {f:[0,4,7,11,2,5], iv:["R","M3","P5","M7","M9","P11"], n:"Major 11",          t:"Major 7th + 9th + 11th. Very lush."},
+  "m11":   {f:[0,3,7,10,2,5], iv:["R","m3","P5","m7","M9","P11"], n:"Minor 11",          t:"Minor 7th + 9th + 11th. Rich and resonant — neo-soul and jazz."},
+  "13":    {f:[0,4,7,10,2,9], iv:["R","M3","P5","m7","M9","M13"], n:"Dom 13",            t:"Dominant chord + major 13th. Sweet brightness over dominant tension."},
+  "maj13": {f:[0,4,7,11,2,9], iv:["R","M3","P5","M7","M9","M13"], n:"Major 13",          t:"Major 7th + 9th + 13th. Supremely lush."},
+  "m13":   {f:[0,3,7,10,2,9], iv:["R","m3","P5","m7","M9","M13"], n:"Minor 13",          t:"Minor 7th + 9th + 13th. Exceptionally rich."},
+};
+const IE={
+  "R":   {full:"Root",              color:"#f97316", why:"The tonal center — every other note is measured relative to this."},
+  "M2":  {full:"Major 2nd",         color:"#a78bfa", why:"Open, suspended feel. Adds whole-tone flavour (sus2, add9)."},
+  "m3":  {full:"Minor 3rd",         color:"#60a5fa", why:"Defines minor chords — darker, introspective quality."},
+  "M3":  {full:"Major 3rd",         color:"#34d399", why:"Defines major chords — bright, confident quality."},
+  "P4":  {full:"Perfect 4th",       color:"#a78bfa", why:"Tension in sus4 — naturally wants to resolve down to the 3rd."},
+  "d5":  {full:"Dim 5th / Tritone", color:"#f87171", why:"Maximum dissonance. Gives diminished chords their tense character."},
+  "P5":  {full:"Perfect 5th",       color:"#facc15", why:"The harmonic backbone — stability without adding colour."},
+  "A5":  {full:"Aug 5th",           color:"#fb923c", why:"Raised 5th — mysterious and tense."},
+  "M6":  {full:"Major 6th",         color:"#4ade80", why:"Adds warmth, sweetness and a nostalgic quality."},
+  "d7":  {full:"Dim 7th",           color:"#f87171", why:"Symmetrical 4th note in dim7 chords — maximum tension."},
+  "m7":  {full:"Minor 7th",         color:"#c084fc", why:"Bluesy tension — creates a tritone with the major 3rd."},
+  "M7":  {full:"Major 7th",         color:"#38bdf8", why:"Semitone below the root — lush, unresolved jazz tension."},
+  "M9":  {full:"Major 9th",         color:"#e879f9", why:"Adds openness, colour, and a floating quality."},
+  "b9":  {full:"Minor 9th (♭9)",    color:"#f43f5e", why:"Half-step above root — extreme tension over diminished scales."},
+  "#9":  {full:"Aug 9th (#9)",      color:"#fb7185", why:"Same pitch as minor 3rd — both major and minor 3rd at once."},
+  "P11": {full:"Perfect 11th",      color:"#818cf8", why:"Same pitch as perfect 4th — adds sus4 flavour to extended chords."},
+  "A11": {full:"Aug 11th (#11)",    color:"#c7d2fe", why:"The Lydian note — raised 4th, bright and otherworldly."},
+  "M13": {full:"Major 13th",        color:"#86efac", why:"Same pitch as major 6th — adds brightness to extended chords."},
+};
+const ivc=iv=>IE[iv]?.color||"#9ca3af";
+
+const OS=[4,9,2,7,11,4],SN=["E₂","A₂","D₃","G₃","B₃","E₄"];
+const GV={
+  "C":[-1,3,2,0,1,0],"C#":[-1,4,3,1,2,1],"Db":[-1,4,3,1,2,1],"D":[-1,-1,0,2,3,2],"D#":[-1,-1,1,3,4,3],"Eb":[-1,-1,1,3,4,3],"E":[0,2,2,1,0,0],"F":[1,3,3,2,1,1],"F#":[2,4,4,3,2,2],"Gb":[2,4,4,3,2,2],"G":[3,2,0,0,0,3],"G#":[4,3,1,1,1,4],"Ab":[4,3,1,1,1,4],"A":[-1,0,2,2,2,0],"A#":[-1,1,3,3,3,1],"Bb":[-1,1,3,3,3,1],"B":[-1,2,4,4,4,2],
+  "Cm":[-1,3,5,5,4,3],"C#m":[-1,4,6,6,5,4],"Dbm":[-1,4,6,6,5,4],"Dm":[-1,-1,0,2,3,1],"D#m":[-1,-1,1,3,4,2],"Ebm":[-1,-1,1,3,4,2],"Em":[0,2,2,0,0,0],"Fm":[1,3,3,1,1,1],"F#m":[2,4,4,2,2,2],"Gbm":[2,4,4,2,2,2],"Gm":[3,5,5,3,3,3],"G#m":[4,6,6,4,4,4],"Abm":[4,6,6,4,4,4],"Am":[-1,0,2,2,1,0],"A#m":[-1,1,3,3,2,1],"Bbm":[-1,1,3,3,2,1],"Bm":[-1,2,4,4,3,2],
+  "C7":[-1,3,2,3,1,0],"C#7":[-1,4,3,4,2,1],"Db7":[-1,4,3,4,2,1],"D7":[-1,-1,0,2,1,2],"D#7":[-1,-1,1,3,2,3],"Eb7":[-1,-1,1,3,2,3],"E7":[0,2,0,1,0,0],"F7":[1,3,1,2,1,1],"F#7":[2,4,2,3,2,2],"Gb7":[2,4,2,3,2,2],"G7":[3,2,0,0,0,1],"G#7":[4,3,1,1,1,2],"Ab7":[4,3,1,1,1,2],"A7":[-1,0,2,0,2,0],"A#7":[-1,1,3,1,3,1],"Bb7":[-1,1,3,1,3,1],"B7":[-1,2,1,2,0,2],
+  "Cmaj7":[-1,3,2,0,0,0],"C#maj7":[-1,4,3,1,1,0],"Dbmaj7":[-1,4,3,1,1,0],"Dmaj7":[-1,-1,0,2,2,2],"D#maj7":[-1,-1,1,3,3,3],"Ebmaj7":[-1,-1,1,3,3,3],"Emaj7":[0,2,1,1,0,0],"Fmaj7":[1,3,3,2,1,0],"F#maj7":[2,4,4,3,2,1],"Gbmaj7":[2,4,4,3,2,1],"Gmaj7":[3,2,0,0,0,2],"G#maj7":[4,3,1,1,1,3],"Abmaj7":[4,3,1,1,1,3],"Amaj7":[-1,0,2,1,2,0],"A#maj7":[-1,1,3,2,3,1],"Bbmaj7":[-1,1,3,2,3,1],"Bmaj7":[-1,2,4,3,4,2],
+  "Cm7":[-1,3,5,3,4,3],"C#m7":[-1,4,6,4,5,4],"Dbm7":[-1,4,6,4,5,4],"Dm7":[-1,-1,0,2,1,1],"D#m7":[-1,-1,1,3,2,2],"Ebm7":[-1,-1,1,3,2,2],"Em7":[0,2,2,0,3,0],"Fm7":[1,3,3,1,4,1],"F#m7":[2,4,4,2,5,2],"Gbm7":[2,4,4,2,5,2],"Gm7":[3,5,5,3,6,3],"G#m7":[4,6,6,4,4,4],"Abm7":[4,6,6,4,4,4],"Am7":[-1,0,2,0,1,0],"A#m7":[-1,1,3,1,2,1],"Bbm7":[-1,1,3,1,2,1],"Bm7":[-1,2,4,2,3,2],
+  "Cmmaj7":[-1,3,5,4,4,3],"Dmmaj7":[-1,-1,0,2,3,2],"Emmaj7":[0,2,2,0,4,0],"Fmmaj7":[1,3,3,1,0,1],"F#mmaj7":[2,4,4,2,1,2],"Gmmaj7":[3,5,5,3,2,3],"Ammaj7":[-1,0,2,2,2,1],"Bmmaj7":[-1,2,4,4,4,3],
+  "Cdim":[-1,3,4,5,4,3],"C#dim":[-1,4,5,6,5,4],"Dbdim":[-1,4,5,6,5,4],"Ddim":[-1,-1,0,1,0,1],"D#dim":[-1,-1,1,2,1,2],"Ebdim":[-1,-1,1,2,1,2],"Edim":[0,1,2,3,2,0],"Fdim":[1,2,3,4,3,1],"F#dim":[2,3,4,5,4,2],"Gbdim":[2,3,4,5,4,2],"Gdim":[3,4,5,6,5,3],"G#dim":[4,5,6,7,6,4],"Abdim":[4,5,6,7,6,4],"Adim":[-1,0,1,2,1,0],"A#dim":[-1,1,2,3,2,1],"Bbdim":[-1,1,2,3,2,1],"Bdim":[-1,2,3,4,3,2],
+  "Cdim7":[-1,3,4,2,4,2],"Ddim7":[-1,-1,0,1,3,1],"Edim7":[0,1,2,0,2,0],"Fdim7":[1,2,3,1,3,1],"F#dim7":[2,3,4,2,4,2],"Gdim7":[3,4,5,3,5,3],"Adim7":[-1,0,1,2,1,2],"Bdim7":[-1,2,3,4,3,0],
+  "Cm7b5":[-1,3,4,5,4,3],"C#m7b5":[-1,4,5,6,5,4],"Dbm7b5":[-1,4,5,6,5,4],"Dm7b5":[-1,-1,0,1,1,1],"D#m7b5":[-1,-1,1,2,2,2],"Ebm7b5":[-1,-1,1,2,2,2],"Em7b5":[0,1,2,0,3,0],"Fm7b5":[1,2,3,1,4,1],"F#m7b5":[2,3,4,2,5,2],"Gbm7b5":[2,3,4,2,5,2],"Gm7b5":[3,4,3,3,2,3],"G#m7b5":[4,5,4,4,3,4],"Abm7b5":[4,5,4,4,3,4],"Am7b5":[-1,0,1,2,1,3],"Bbm7b5":[-1,1,2,3,2,4],"Bm7b5":[-1,2,3,4,3,5],
+  "Caug":[-1,3,2,1,1,0],"C#aug":[-1,4,3,2,2,1],"Dbaug":[-1,4,3,2,2,1],"Daug":[-1,-1,0,3,3,2],"D#aug":[-1,-1,1,4,4,3],"Ebaug":[-1,-1,1,4,4,3],"Eaug":[0,3,2,1,1,0],"Faug":[1,0,3,2,2,1],"F#aug":[2,1,0,3,3,2],"Gbaug":[2,1,0,3,3,2],"Gaug":[3,2,1,0,0,3],"G#aug":[4,3,2,1,1,4],"Abaug":[4,3,2,1,1,4],"Aaug":[-1,0,3,2,2,1],"A#aug":[-1,1,0,3,3,2],"Bbaug":[-1,1,0,3,3,2],"Baug":[-1,2,1,0,0,3],
+  "Caug7":[-1,3,2,3,1,0],"Daug7":[-1,-1,0,3,1,2],"Eaug7":[0,3,0,1,0,0],"Faug7":[1,0,1,2,1,1],"Gaug7":[3,2,1,0,0,1],"Aaug7":[-1,0,3,0,2,0],"Baug7":[-1,2,1,2,1,2],
+  "C7b5":[-1,3,2,3,0,0],"D7b5":[-1,-1,0,2,0,2],"E7b5":[0,2,0,1,4,0],"F7b5":[1,3,1,2,0,1],"G7b5":[3,2,0,0,4,1],"A7b5":[-1,0,2,0,4,0],"B7b5":[-1,2,1,2,4,2],
+  "Csus2":[-1,3,0,0,1,3],"C#sus2":[-1,4,1,1,2,4],"Dbsus2":[-1,4,1,1,2,4],"Dsus2":[-1,-1,0,2,3,0],"D#sus2":[-1,-1,1,3,4,1],"Ebsus2":[-1,-1,1,3,4,1],"Esus2":[0,2,4,4,0,0],"Fsus2":[1,3,5,5,1,1],"F#sus2":[2,4,4,4,2,2],"Gbsus2":[2,4,4,4,2,2],"Gsus2":[3,5,0,0,3,3],"G#sus2":[4,4,1,1,4,4],"Absus2":[4,4,1,1,4,4],"Asus2":[-1,0,2,2,0,0],"A#sus2":[-1,1,3,3,1,1],"Bbsus2":[-1,1,3,3,1,1],"Bsus2":[-1,2,4,4,2,2],
+  "Csus4":[-1,3,3,0,1,1],"C#sus4":[-1,4,4,1,2,2],"Dbsus4":[-1,4,4,1,2,2],"Dsus4":[-1,-1,0,2,3,3],"D#sus4":[-1,-1,1,3,4,4],"Ebsus4":[-1,-1,1,3,4,4],"Esus4":[0,2,2,2,0,0],"Fsus4":[1,3,3,3,1,1],"F#sus4":[2,4,4,4,2,2],"Gbsus4":[2,4,4,4,2,2],"Gsus4":[3,3,0,0,1,1],"G#sus4":[4,4,1,1,2,2],"Absus4":[4,4,1,1,2,2],"Asus4":[-1,0,2,2,3,0],"A#sus4":[-1,1,3,3,4,1],"Bbsus4":[-1,1,3,3,4,1],"Bsus4":[-1,2,4,4,5,2],
+  "C7sus4":[-1,3,3,3,1,1],"D7sus4":[-1,-1,0,2,1,3],"E7sus4":[0,2,2,2,3,0],"F7sus4":[1,3,3,3,4,1],"G7sus4":[3,3,0,0,1,3],"A7sus4":[-1,0,2,2,3,3],"B7sus4":[-1,2,4,2,5,2],
+  "C6":[-1,3,2,2,1,0],"C#6":[-1,4,3,3,2,1],"Db6":[-1,4,3,3,2,1],"D6":[-1,-1,0,2,0,2],"D#6":[-1,-1,1,3,1,3],"Eb6":[-1,-1,1,3,1,3],"E6":[0,2,2,1,2,0],"F6":[1,3,3,2,3,1],"F#6":[2,4,4,3,4,2],"Gb6":[2,4,4,3,4,2],"G6":[3,2,0,0,0,0],"G#6":[4,3,1,1,1,1],"Ab6":[4,3,1,1,1,1],"A6":[-1,0,2,2,2,2],"A#6":[-1,1,3,3,3,3],"Bb6":[-1,1,3,3,3,3],"B6":[-1,2,4,4,4,4],
+  "Cm6":[-1,3,5,5,4,5],"Dm6":[-1,-1,0,2,0,1],"Em6":[0,2,2,0,2,0],"Fm6":[1,3,3,1,3,1],"Gm6":[3,5,5,3,5,3],"Am6":[-1,0,2,2,1,2],"Bm6":[-1,2,4,4,3,4],
+  "C9":[-1,3,2,3,3,3],"C#9":[-1,4,3,4,4,4],"Db9":[-1,4,3,4,4,4],"D9":[-1,-1,0,2,1,0],"D#9":[-1,-1,1,3,2,1],"Eb9":[-1,-1,1,3,2,1],"E9":[0,2,0,1,3,0],"F9":[1,3,1,2,4,1],"F#9":[2,4,2,3,5,2],"Gb9":[2,4,2,3,5,2],"G9":[3,2,0,2,0,1],"G#9":[4,3,1,3,1,2],"Ab9":[4,3,1,3,1,2],"A9":[-1,0,2,0,2,3],"A#9":[-1,1,3,1,3,4],"Bb9":[-1,1,3,1,3,4],"B9":[-1,2,1,2,2,2],
+  "Cmaj9":[-1,3,0,0,0,0],"Dmaj9":[-1,-1,0,2,2,0],"Emaj9":[0,2,1,1,0,2],"Fmaj9":[1,0,3,0,1,0],"Gmaj9":[3,2,0,2,0,2],"Amaj9":[-1,0,2,1,0,0],"Bmaj9":[-1,2,4,3,4,4],
+  "Cm9":[-1,3,5,3,4,6],"Dm9":[-1,-1,0,2,1,0],"Em9":[0,2,0,0,3,0],"Fm9":[1,3,1,1,4,1],"Gm9":[3,5,3,3,6,3],"Am9":[-1,0,2,0,1,3],"Bm9":[-1,2,4,2,3,5],
+  "Cadd9":[-1,3,2,0,3,0],"Dadd9":[-1,-1,0,2,3,0],"Eadd9":[0,2,2,1,0,2],"Fadd9":[1,3,3,2,1,3],"Gadd9":[3,2,0,2,0,3],"Aadd9":[-1,0,2,2,0,0],"Badd9":[-1,2,4,4,2,2],
+  "Cmadd9":[-1,3,5,5,3,3],"Dmadd9":[-1,-1,0,2,3,3],"Emadd9":[0,2,2,0,0,2],"Fmadd9":[1,3,3,1,1,3],"Gmadd9":[3,5,5,3,3,5],"Amadd9":[-1,0,2,2,0,3],"Bmadd9":[-1,2,4,4,2,4],
+  "C7b9":[-1,3,2,3,1,2],"D7b9":[-1,-1,0,2,1,1],"E7b9":[0,2,0,1,0,1],"F7b9":[1,3,1,2,1,2],"G7b9":[3,2,0,0,0,2],"A7b9":[-1,0,2,0,2,1],"B7b9":[-1,2,1,2,0,1],
+  "E7#9":[0,2,2,1,3,0],"A7#9":[-1,0,2,0,3,0],"D7#9":[-1,-1,0,2,1,3],"G7#9":[3,2,0,0,3,1],"C7#9":[-1,3,2,3,1,3],"F7#9":[1,3,1,2,1,4],"B7#9":[-1,2,1,2,3,2],
+  "C5":[-1,3,5,-1,-1,-1],"C#5":[-1,4,6,-1,-1,-1],"Db5":[-1,4,6,-1,-1,-1],"D5":[-1,-1,0,2,-1,-1],"D#5":[-1,-1,1,3,-1,-1],"Eb5":[-1,-1,1,3,-1,-1],"E5":[0,2,2,-1,-1,-1],"F5":[1,3,3,-1,-1,-1],"F#5":[2,4,4,-1,-1,-1],"Gb5":[2,4,4,-1,-1,-1],"G5":[3,5,5,-1,-1,-1],"G#5":[4,6,6,-1,-1,-1],"Ab5":[4,6,6,-1,-1,-1],"A5":[-1,0,2,-1,-1,-1],"A#5":[-1,1,3,-1,-1,-1],"Bb5":[-1,1,3,-1,-1,-1],"B5":[-1,2,4,-1,-1,-1],
+};
+
+const FT={
+  "":      {rh:[[1,3,5],[1,2,5],[1,3,5]],lh:[[5,3,1],[5,3,1],[5,2,1]]},
+  "m":     {rh:[[1,3,5],[1,2,5],[1,3,5]],lh:[[5,3,1],[5,3,1],[5,2,1]]},
+  "dim":   {rh:[[1,3,5],[1,2,5],[1,3,5]],lh:[[5,3,1],[5,3,1],[5,2,1]]},
+  "aug":   {rh:[[1,3,5],[1,2,5],[1,3,5]],lh:[[5,3,1],[5,3,1],[5,2,1]]},
+  "sus2":  {rh:[[1,2,5],[1,4,5],[1,3,5]],lh:[[5,4,1],[5,2,1],[5,3,1]]},
+  "sus4":  {rh:[[1,4,5],[1,3,5],[1,2,5]],lh:[[5,2,1],[5,3,1],[5,4,1]]},
+  "5":     {rh:[[1,5],[1,5]],lh:[[5,1],[5,1]]},
+  "b5":    {rh:[[1,3,5],[1,2,5],[1,3,5]],lh:[[5,3,1],[5,3,1],[5,2,1]]},
+  "6":     {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "m6":    {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "6/9":   {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "m6/9":  {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "7":     {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "maj7":  {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "m7":    {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "mmaj7": {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "dim7":  {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "m7b5":  {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "aug7":  {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "7b5":   {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "maj7#5":{rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "7sus4": {rh:[[1,2,4,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,2,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "9":     {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "maj9":  {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "m9":    {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "add9":  {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "madd9": {rh:[[1,2,3,5],[1,2,4,5],[1,2,3,5],[1,2,3,5]],lh:[[5,4,3,1],[5,4,2,1],[5,3,2,1],[5,4,3,1]]},
+  "9sus4": {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "7b9":   {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "7#9":   {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "7#11":  {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "11":    {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "maj11": {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "m11":   {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "13":    {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "maj13": {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+  "m13":   {rh:[[1,2,3,4,5]],lh:[[5,4,3,2,1]]},
+};
+const SCALES={
+  "maj":  {name:"Major",           intervals:[0,2,4,5,7,9,11],ct:["","m","m","","","m","dim"],    deg:["I","ii","iii","IV","V","vi","vii°"]},
+  "min":  {name:"Natural Minor",   intervals:[0,2,3,5,7,8,10], ct:["m","dim","","m","m","",""],   deg:["i","ii°","III","iv","v","VI","VII"]},
+  "hmin": {name:"Harmonic Minor",  intervals:[0,2,3,5,7,8,11], ct:["m","dim","aug","m","","","dim7"],deg:["i","ii°","III+","iv","V","VI","vii°7"]},
+  "dor":  {name:"Dorian",          intervals:[0,2,3,5,7,9,10], ct:["m","m","","","m","dim",""],   deg:["i","ii","III","IV","v","vi°","VII"]},
+  "mix":  {name:"Mixolydian",      intervals:[0,2,4,5,7,9,10], ct:["","m","dim","","m","m",""],   deg:["I","ii","iii°","IV","v","vi","VII"]},
+  "pmaj": {name:"Pentatonic Major",intervals:[0,2,4,7,9],      ct:["","m","m","","m"],            deg:["I","ii","iii","V","vi"]},
+  "pmin": {name:"Pentatonic Minor",intervals:[0,3,5,7,10],     ct:["m","","m","m",""],            deg:["i","III","iv","v","VII"]},
+  "blues":{name:"Blues",           intervals:[0,3,5,6,7,10],   ct:["7","m","7","7","7","7"],      deg:["I7","iv","IV7","V7","#IV7","VII7"]},
+};
+const SA={"major":"maj","M":"maj","minor":"min","m":"min","naturalminor":"min","harmonicminor":"hmin","harmonic":"hmin","hm":"hmin","dorian":"dor","mixolydian":"mix","mixo":"mix","pentatonicmajor":"pmaj","penmaj":"pmaj","pentatonicminor":"pmin","penmin":"pmin","blues":"blues","bl":"blues"};
+function parseScale(input){const s=input.trim(),m=s.match(/^([A-G][#b]?)\s*(.*)/);if(!m)return null;const root=m[1],raw=m[2].trim().toLowerCase().replace(/\s+/g,"");const type=SA[raw]||raw;if(!(type in SCALES))return null;return{root,type};}
+// ── TRANSITION DATABASE ───────────────────────────────────────────────────────
+// Key format: "fromQuality_toQuality_intervalPC"
+// intervalPC: signed shortest path -6 to +6 (fromRoot→toRoot)
+// rootOffset: semitones above fromRoot (0-11)
+// slash: semitones above fromRoot for bass note, or null
+// smoothnessBase: 0-10, added to VL score before clamping
+// wrongFor: interval classes where this chord is inappropriate
+
+const TRANSITION_DB = {
+
+  // ── UNISON / QUALITY CHANGE (0) ───────────────────────────────────────────
+  "maj_min_0": {
+    intervalClass:"unison_qualchange",
+    voiceLeadingPrinciple:"Modal mixture — preserve common tones, alter quality by step",
+    validScaleContexts:["major","harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:0,  suf:"sus4",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"Suspended 4th delays the minor 3rd — smooth quality dissolution"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"borrowed",           smoothnessBase:6.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"Dom7 bridges major and minor by introducing the flat 7th"},
+      {rootOffset:8,  suf:"maj7",  slash:null, category:"borrowed",           smoothnessBase:6.0, vibeTag:"modal",     diatonicIn:[],               vlRationale:"bVI maj7 shares two common tones with both chords — classic modal interchange"},
+      {rootOffset:10, suf:"",      slash:null, category:"borrowed",           smoothnessBase:5.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"bVII major — backdoor approach softens the quality change"},
+      {rootOffset:5,  suf:"m",     slash:null, category:"diatonic_passing",   smoothnessBase:5.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"iv minor anticipates the minor quality of the target"},
+    ]
+  },
+  "min_maj_0": {
+    intervalClass:"unison_qualchange",
+    voiceLeadingPrinciple:"Modal mixture — raise the 3rd chromatically",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:0,  suf:"sus4",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"Sus4 neutralises the minor 3rd — creates anticipation before the major"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"borrowed",           smoothnessBase:6.0, vibeTag:"blues",     diatonicIn:[],               vlRationale:"Dom7 on same root — bluesy pivot between minor and major"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",   smoothnessBase:6.5, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV major leads naturally into the tonic major"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant", smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 provides the strongest motion back to the major tonic"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",   smoothnessBase:5.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi minor 7th — diatonic step away, shares tones with both chords"},
+    ]
+  },
+  "maj_maj_0": {
+    intervalClass:"unison_colorchange",
+    voiceLeadingPrinciple:"Same root reharmonisation — colour change without root motion",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:0,  suf:"maj7",  slash:null, category:"diatonic_passing",   smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"Maj7 extension — lush colour without disrupting root"},
+      {rootOffset:0,  suf:"6",     slash:null, category:"diatonic_passing",   smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"Added 6th — warm passing colour on same root"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",   smoothnessBase:6.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV chord — subdominant pivot between two statements of I"},
+    ]
+  },
+
+  // ── MINOR 2ND UP (+1) ────────────────────────────────────────────────────
+  "maj_maj_1": {
+    intervalClass:"min2up",
+    voiceLeadingPrinciple:"Half-step bass ascent — chromatic passing, every voice moves minimally",
+    validScaleContexts:["major","harmonicMinor","blues"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 a half-step below TO — every voice resolves by semitone"},
+      {rootOffset:0,  suf:"",      slash:11,   category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM chord over leading-tone bass — chromatic bass ascent while upper voices hold"},
+      {rootOffset:6,  suf:"7",     slash:null, category:"tritone_sub",       smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Tritone sub of V/TO — chromatic root motion resolves into TO"},
+      {rootOffset:11, suf:"7",     slash:null, category:"approach_chord",    smoothnessBase:6.0, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Dom7 a half-step below target — chromatic dominant approach"},
+    ]
+  },
+  "maj_min_1": {
+    intervalClass:"min2up",
+    voiceLeadingPrinciple:"Half-step ascent to minor — chromatic approach maximises smoothness",
+    validScaleContexts:["harmonicMinor","major"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"vii°7 of TO — stacked minor 3rds all resolve by half-step into minor target"},
+      {rootOffset:6,  suf:"7",     slash:null, category:"tritone_sub",       smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Tritone substitution for V7/TO — descending chromatic bass"},
+      {rootOffset:0,  suf:"",      slash:11,   category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM major over leading-tone bass — chromatic bass walks into minor root"},
+    ]
+  },
+  "min_maj_1": {
+    intervalClass:"min2up",
+    voiceLeadingPrinciple:"Half-step from minor to major — pedal and chromatic approach",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Diminished approach a semitone below target — strong chromatic resolution"},
+      {rootOffset:0,  suf:"m",     slash:11,   category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"pop",       diatonicIn:[],               vlRationale:"FROM minor over leading-tone bass — bass ascends by half-step"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of TO major — strongest authentic resolution"},
+    ]
+  },
+  "min_min_1": {
+    intervalClass:"min2up",
+    voiceLeadingPrinciple:"Chromatic half-step between two minor chords",
+    validScaleContexts:["harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 — resolves all voices by step into target minor"},
+      {rootOffset:0,  suf:"m",     slash:11,   category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM minor over its leading tone — chromatic bass ascent"},
+      {rootOffset:6,  suf:"7",     slash:null, category:"tritone_sub",       smoothnessBase:6.0, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Tritone sub — chromatic descent into target minor"},
+    ]
+  },
+
+  // ── MINOR 2ND DOWN (-1) ──────────────────────────────────────────────────
+  "maj_maj_-1": {
+    intervalClass:"min2down",
+    voiceLeadingPrinciple:"Half-step bass descent — chromatic passing from above",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Diminished chord a half-step above TO — descends by semitone into target"},
+      {rootOffset:0,  suf:"",      slash:1,    category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM chord over chromatic upper bass — descending bass line"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of TO — authentic cadence into the lower major chord"},
+      {rootOffset:1,  suf:"7",     slash:null, category:"approach_chord",    smoothnessBase:6.0, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Dom7 a half-step above — chromatic dominant approach from above"},
+    ]
+  },
+  "maj_min_-1": {
+    intervalClass:"min2down",
+    voiceLeadingPrinciple:"Chromatic descent from major to minor a half-step below",
+    validScaleContexts:["harmonicMinor","major"],
+    passingChords:[
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Dim7 above target minor — resolves down by half-step"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — strong authentic cadential approach"},
+      {rootOffset:0,  suf:"",      slash:1,    category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM over chromatic bass — descending half-step bass motion"},
+    ]
+  },
+  "min_maj_-1": {
+    intervalClass:"min2down",
+    voiceLeadingPrinciple:"Half-step down from minor to major — Neapolitan-style motion",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Dim7 above target — descends into major by half-step"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — strongest resolution into the destination"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"ii7 of target — pre-dominant, shares tones with both source and target"},
+    ]
+  },
+  "min_min_-1": {
+    intervalClass:"min2down",
+    voiceLeadingPrinciple:"Chromatic descent between minor chords",
+    validScaleContexts:["harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Dim7 above target — all voices resolve down by step"},
+      {rootOffset:0,  suf:"m",     slash:1,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM minor over chromatic upper bass note — descending bass motion"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant resolution"},
+    ]
+  },
+
+  // ── MAJOR 2ND UP (+2) ─────────────────────────────────────────────────────
+  "maj_min_2": {
+    intervalClass:"maj2up",
+    voiceLeadingPrinciple:"Stepwise ascent from major to minor — FROM contributes G and E, chromatic passing fills the gap",
+    validScaleContexts:["major","dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Chromatic passing dim7 on the semitone between FROM and TO roots"},
+      {rootOffset:4,  suf:"m",     slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"Mediant minor — shares E with FROM (Cmaj) and connects diatonically to Dm"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi minor 7th — diatonic, shares A and C with both chords"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"V7 of target Dm — A7 has C# (leading tone to D) and G (shared with FROM Cmaj)"},
+      {rootOffset:0,  suf:"",      slash:4,    category:"contrapuntal",      smoothnessBase:6.0, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM major over its 3rd in bass — smooth bass ascent E→F into Dm"},
+    ]
+  },
+  "maj_maj_2": {
+    intervalClass:"maj2up",
+    voiceLeadingPrinciple:"Stepwise major to major — secondary dominant chain or chromatic passing",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7/V — double dominant chain (e.g. A7→D7→G or D7→G7→C)"},
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Chromatic passing dim7 on the semitone between roots"},
+      {rootOffset:4,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"iii minor 7th — diatonic bridge between I and II"},
+      {rootOffset:0,  suf:"",      slash:4,    category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM over its 3rd — bass ascends by step toward new root"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant preparation, diatonic in major"},
+    ]
+  },
+  "min_maj_2": {
+    intervalClass:"maj2up",
+    voiceLeadingPrinciple:"Stepwise from minor to major — secondary dominant of target strongest",
+    validScaleContexts:["major","harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — leading tone a half-step below TO root"},
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Chromatic passing dim7 — fills the whole-step gap by half-steps"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant, smooth approach"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:6.0, vibeTag:"gospel",    diatonicIn:["harmonicMinor"],vlRationale:"iv of minor source — subdominant lift before major landing"},
+    ]
+  },
+  "min_min_2": {
+    intervalClass:"maj2up",
+    voiceLeadingPrinciple:"Minor to minor up a step — secondary dominant or diatonic passing",
+    validScaleContexts:["dorian","harmonicMinor","major"],
+    passingChords:[
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — leading-tone resolution into destination"},
+      {rootOffset:1,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Chromatic passing dim7 on the semitone between FROM and TO"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"approach_chord",    smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"vii°7 of target minor — approaches from below by half-step"},
+      {rootOffset:5,  suf:"m",     slash:null, category:"diatonic_passing",  smoothnessBase:6.0, vibeTag:"dorian",    diatonicIn:["dorian"],       vlRationale:"iv minor — diatonic subdominant in dorian context"},
+    ]
+  },
+
+  // ── MAJOR 2ND DOWN (-2) ──────────────────────────────────────────────────
+  "maj_maj_-2": {
+    intervalClass:"maj2down",
+    voiceLeadingPrinciple:"Stepwise descent major to major — dominant of target or passing dim",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — authentic cadential approach from above"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — resolves by step"},
+      {rootOffset:0,  suf:"",      slash:9,    category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM over its 6th in bass — descending chromatic bass line"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of FROM key, functions as V of target in circle motion"},
+    ]
+  },
+  "maj_min_-2": {
+    intervalClass:"maj2down",
+    voiceLeadingPrinciple:"Stepwise descent from major to minor",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — strongest approach"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — chromatic descent into minor"},
+      {rootOffset:10, suf:"",      slash:null, category:"borrowed",          smoothnessBase:6.0, vibeTag:"blues",     diatonicIn:[],               vlRationale:"bVII major — backdoor approach, descends by step"},
+    ]
+  },
+  "min_min_-2": {
+    intervalClass:"maj2down",
+    voiceLeadingPrinciple:"Stepwise descent between minor chords",
+    validScaleContexts:["harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — leading-tone resolution"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"vii°7 of target — all voices resolve by step"},
+      {rootOffset:3,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:6.0, vibeTag:"dorian",    diatonicIn:["dorian","harmonicMinor"], vlRationale:"bIII major — diatonic in minor, bridge between the two minor chords"},
+    ]
+  },
+  "min_maj_-2": {
+    intervalClass:"maj2down",
+    voiceLeadingPrinciple:"Minor descending a step to major — pivot and dominant approach",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — the strongest resolution motion in tonal music"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant preparation in major key context"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target major — chromatic descent"},
+    ]
+  },
+
+  // ── MINOR 3RD UP (+3) ─────────────────────────────────────────────────────
+  "maj_min_3": {
+    intervalClass:"min3up",
+    voiceLeadingPrinciple:"Minor 3rd ascent from major to minor — shares two common tones if relative major/minor",
+    validScaleContexts:["major","harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:4,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"iii min7 — shares two notes with FROM major, steps into target minor"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — resolves up by half-step"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"V7 of target minor — standard secondary dominant"},
+      {rootOffset:2,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.0, vibeTag:"modal",     diatonicIn:[],               vlRationale:"Chromatic mediant — fills the minor 3rd gap with a passing major chord"},
+      {rootOffset:0,  suf:"",      slash:7,    category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"gospel",    diatonicIn:["major"],        vlRationale:"FROM over its 5th — pedal bass while upper voices move toward target"},
+    ]
+  },
+  "maj_maj_3": {
+    intervalClass:"min3up",
+    voiceLeadingPrinciple:"Chromatic mediant ascent — two common tones enable smooth connection",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:2,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Major chord on the midpoint — chromatic mediant, shares one tone with each"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — strong resolution into upper major"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — prepares the minor 3rd leap with dominant energy"},
+      {rootOffset:4,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"iii minor 7th — diatonic, common tone with FROM, steps up to target"},
+    ]
+  },
+  "min_maj_3": {
+    intervalClass:"min3up",
+    voiceLeadingPrinciple:"Minor 3rd up from minor to major — relative major relationship",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — authentic resolution into destination"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant, common tones with minor source"},
+      {rootOffset:2,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant fill — bridges the minor 3rd gap"},
+      {rootOffset:5,  suf:"m",     slash:null, category:"diatonic_passing",  smoothnessBase:6.0, vibeTag:"gospel",    diatonicIn:["harmonicMinor"],vlRationale:"iv minor — subdominant, shares tones with FROM minor"},
+    ]
+  },
+  "min_min_3": {
+    intervalClass:"min3up",
+    voiceLeadingPrinciple:"Minor 3rd between minor chords — diatonic or chromatic mediant",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — leading-tone approach"},
+      {rootOffset:2,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic major on midpoint — pivots between the two minor chords"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 — resolves into target minor by half-step"},
+      {rootOffset:3,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:6.5, vibeTag:"modal",     diatonicIn:["dorian"],       vlRationale:"bIII major — diatonic in dorian/minor, natural bridge"},
+    ]
+  },
+
+  // ── MINOR 3RD DOWN (-3) ──────────────────────────────────────────────────
+  "maj_min_-3": {
+    intervalClass:"min3down",
+    voiceLeadingPrinciple:"Minor 3rd descent — chromatic mediant, two common tones possible",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — strongest approach, leading tone to target root"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi minor 7th — diatonic, shares two tones with FROM major, steps down"},
+      {rootOffset:10, suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant on the descending midpoint — bridges the 3rd gap"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — descends into minor"},
+    ]
+  },
+  "maj_maj_-3": {
+    intervalClass:"min3down",
+    voiceLeadingPrinciple:"Major 3rd down — chromatic mediant sharing two common tones",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi minor 7th — diatonic, bridges FROM and TO major with common tones"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation for the lower major chord"},
+      {rootOffset:10, suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant — shares tone with FROM, descends toward target"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:6.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV major — subdominant pivot descending to the lower tonic area"},
+    ]
+  },
+  "min_maj_-3": {
+    intervalClass:"min3down",
+    voiceLeadingPrinciple:"Minor descending a minor 3rd to major — relative minor to tonic major",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — most powerful resolution, especially in A minor → F major context"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant, shares tones with the minor source"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV of target key — shares two common tones with both source minor and target major"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi of target key — diatonic, shares A and C with Am source (Am→F context)"},
+    ]
+  },
+  "min_min_-3": {
+    intervalClass:"min3down",
+    voiceLeadingPrinciple:"Minor descending minor 3rd — diatonic or chromatic passing",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant resolution"},
+      {rootOffset:10, suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant on descending midpoint"},
+      {rootOffset:0,  suf:"m",     slash:9,    category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM minor over 6th in bass — descending chromatic bass line"},
+    ]
+  },
+
+  // ── MAJOR 3RD UP (+4) ─────────────────────────────────────────────────────
+  "maj_min_4": {
+    intervalClass:"maj3up",
+    voiceLeadingPrinciple:"Major 3rd ascent from major to minor — chromatic mediant shares two common tones",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:0,  suf:"",      slash:4,    category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"FROM over its own 3rd in bass — bass ascends by step (C/E→Fm), very smooth"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — resolves up into the minor 3rd"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant pulling to destination"},
+      {rootOffset:3,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant — shares two common tones with FROM major"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"ii7 of target — pre-dominant preparation for the upper minor chord"},
+    ]
+  },
+  "maj_maj_4": {
+    intervalClass:"maj3up",
+    voiceLeadingPrinciple:"Chromatic mediant ascent — major 3rd relationship shares two tones",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:0,  suf:"",      slash:4,    category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM over its 3rd — bass walks up by step, cleanest approach"},
+      {rootOffset:3,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Major chord a minor 3rd up — chromatic mediant shares tones with FROM"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — resolves up by half-step"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation for the major 3rd leap"},
+    ]
+  },
+  "min_min_4": {
+    intervalClass:"maj3up",
+    voiceLeadingPrinciple:"Major 3rd up between minor chords — chromatic mediant or secondary dominant",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — half-step resolution into upper minor"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant approach"},
+      {rootOffset:3,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:7.0, vibeTag:"modal",     diatonicIn:[],               vlRationale:"Chromatic mediant — major chord sharing tones with FROM minor"},
+      {rootOffset:0,  suf:"m",     slash:4,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM over its 3rd in bass — ascending bass line approach"},
+    ]
+  },
+  "min_maj_4": {
+    intervalClass:"maj3up",
+    voiceLeadingPrinciple:"Minor up a major 3rd to major — D major → B minor parallel, secondary dominant key",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — strongest resolution into the destination"},
+      {rootOffset:0,  suf:"m",     slash:4,    category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM minor over its own 3rd in bass — bass ascends by step"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant, diatonic approach"},
+    ]
+  },
+
+  // ── MAJOR 3RD DOWN (-4) ──────────────────────────────────────────────────
+  "maj_min_-4": {
+    intervalClass:"maj3down",
+    voiceLeadingPrinciple:"Major 3rd descent from major to minor — D major → Bm key relationship",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:0,  suf:"",      slash:9,    category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"FROM over its 6th in bass — descending bass line, D/F# in D→Bm context"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — F#7 in D→Bm, dual function with FROM key"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.5, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV of FROM key — diatonic, shares notes with both, G major in D→Bm"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi minor 7th of FROM key — diatonic neighbor toward target minor"},
+      {rootOffset:9,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:6.5, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"A7 in D→Bm — simultaneously V/D (from context) and V/Bm (to context)"},
+    ]
+  },
+  "maj_maj_-4": {
+    intervalClass:"maj3down",
+    voiceLeadingPrinciple:"Major 3rd descent — chromatic mediant, two common tones",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — prepares the major 3rd descent"},
+      {rootOffset:0,  suf:"",      slash:9,    category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM over its 6th in bass — descending bass line into lower major"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi min7 of FROM — diatonic, shares tones with both chords"},
+      {rootOffset:9,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant — major chord sharing two tones with FROM"},
+    ]
+  },
+  "min_min_-4": {
+    intervalClass:"maj3down",
+    voiceLeadingPrinciple:"Minor descending a major 3rd — G minor → Eb minor territory",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant resolution"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — descends by half-step into lower minor"},
+      {rootOffset:9,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant on the descending path"},
+    ]
+  },
+  "min_maj_-4": {
+    intervalClass:"maj3down",
+    voiceLeadingPrinciple:"Minor to major descending a major 3rd",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — strongest resolution"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant, smooth approach"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:6.5, vibeTag:"gospel",    diatonicIn:["major"],        vlRationale:"IV of target key — subdominant approach"},
+    ]
+  },
+
+  // ── PERFECT 4TH UP / PERFECT 5TH DOWN (+5) ───────────────────────────────
+  "maj_maj_5": {
+    intervalClass:"p4up",
+    voiceLeadingPrinciple:"Perfect 4th ascent — authentic-cadence motion, V→I relationship reversed, ii–V preparation strongest",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:8.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — the full ii–V–I motion; diatonic and shares tones with FROM"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation for the 4th leap"},
+      {rootOffset:0,  suf:"",      slash:7,    category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"gospel",    diatonicIn:["major"],        vlRationale:"FROM over its 5th — suspended dominant feel, gospel lift"},
+      {rootOffset:10, suf:"7",     slash:null, category:"borrowed",          smoothnessBase:6.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"bVII7 — backdoor dominant, descends by step into target IV area"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi min7 — diatonic neighbor, smooth voice leading into the 4th"},
+    ]
+  },
+  "maj_min_5": {
+    intervalClass:"p4up",
+    voiceLeadingPrinciple:"Major 4th up to minor — secondary dominant of target most powerful",
+    validScaleContexts:["major","harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — E7→Am, B7→Em — classic secondary dominant"},
+      {rootOffset:2,  suf:"m7b5",  slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major","harmonicMinor"], vlRationale:"ii∅7 of target — the minor ii in ii∅–V7–i, very jazzy"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target minor — resolves by half-step"},
+      {rootOffset:0,  suf:"",      slash:7,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"gospel",    diatonicIn:["major"],        vlRationale:"FROM over its 5th — gospel lift into the minor target"},
+    ]
+  },
+  "min_maj_5": {
+    intervalClass:"p4up",
+    voiceLeadingPrinciple:"Minor up a 4th to major — secondary dominant most effective",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — strongest resolution into destination"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — full ii–V–I preparation"},
+      {rootOffset:0,  suf:"m",     slash:7,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"gospel",    diatonicIn:[],               vlRationale:"FROM minor over its 5th — suspended bass lift"},
+    ]
+  },
+  "min_min_5": {
+    intervalClass:"p4up",
+    voiceLeadingPrinciple:"Minor 4th up between minors — secondary dominant family",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — leading-tone resolution"},
+      {rootOffset:2,  suf:"m7b5",  slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["harmonicMinor"],vlRationale:"ii∅7 of target — the minor pre-dominant in harmonic minor"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 — resolves into target minor"},
+    ]
+  },
+
+  // ── PERFECT 5TH UP / PERFECT 4TH DOWN (+7 / -5) ────────────────────────
+  "maj_maj_7": {
+    intervalClass:"p5up",
+    voiceLeadingPrinciple:"Perfect 5th ascent — reverse of authentic cadence, pre-dominant chords set up the new tonic",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:8.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant, shares common tones with FROM and prepares target"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation for 5th leap"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV of FROM — subdominant pivot, shares two tones with FROM"},
+      {rootOffset:0,  suf:"",      slash:4,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM over its 3rd — ascending bass line through the 5th"},
+    ]
+  },
+  "maj_min_7": {
+    intervalClass:"p5up",
+    voiceLeadingPrinciple:"Major up a 5th to minor — pivot chord or secondary dominant",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — leading-tone approach from 5th below"},
+      {rootOffset:2,  suf:"m7b5",  slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["harmonicMinor"],vlRationale:"ii∅7 of target minor — half-diminished pre-dominant"},
+      {rootOffset:5,  suf:"m",     slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"gospel",    diatonicIn:["harmonicMinor"],vlRationale:"iv minor of target — subdominant approach from same key area"},
+    ]
+  },
+  "min_maj_7": {
+    intervalClass:"p5up",
+    voiceLeadingPrinciple:"Minor up a 5th to major — strong upward assertion",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — strongest resolution into new major area"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — diatonic pre-dominant preparation"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV of target key — natural subdominant approach"},
+    ]
+  },
+  "min_min_7": {
+    intervalClass:"p5up",
+    voiceLeadingPrinciple:"Minor 5th up between minors — secondary dominant chain",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — the classic dominant resolution"},
+      {rootOffset:2,  suf:"m7b5",  slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["harmonicMinor"],vlRationale:"ii∅7 of target — full ii–V–i chain in minor"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"vii°7 of target — fully diminished approach"},
+    ]
+  },
+
+  // ── PERFECT 4TH DOWN (-5) ─────────────────────────────────────────────────
+  "maj_maj_-5": {
+    intervalClass:"p4down",
+    voiceLeadingPrinciple:"Perfect 4th descent — authentic V→I cadence territory, dominant preparation",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"FROM as dominant 7th — directly becomes V7 of target, tritone resolves"},
+      {rootOffset:9,  suf:"m7",    slash:null, category:"diatonic_passing",  smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"vi min7 — diatonic, acts as ii of target (vi of FROM = ii of target key)"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:8.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — the classic pre-dominant in ii–V–I"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV of FROM — subdominant preparation for the falling 4th"},
+    ]
+  },
+  "maj_min_-5": {
+    intervalClass:"p4down",
+    voiceLeadingPrinciple:"Major falling 4th to minor — G major → D minor, secondary dominant most useful",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"FROM becomes V7 of target — G7→Cm, direct dominant-to-minor resolution"},
+      {rootOffset:2,  suf:"m7b5",  slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["harmonicMinor"],vlRationale:"ii∅7 of target minor — full ii∅–V7–i motion"},
+      {rootOffset:5,  suf:"m",     slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"gospel",    diatonicIn:["harmonicMinor"],vlRationale:"iv minor of target — shared tones with both chords"},
+    ]
+  },
+  "min_min_-5": {
+    intervalClass:"p4down",
+    voiceLeadingPrinciple:"Minor falling 4th to minor — circle of 5ths minor motion",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"FROM as dominant — becomes V7 of target minor"},
+      {rootOffset:2,  suf:"m7b5",  slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["harmonicMinor"],vlRationale:"ii∅7 of target — full jazz minor cadential chain"},
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Leading-tone dim7 of target — descending chromatic approach"},
+    ]
+  },
+  "min_maj_-5": {
+    intervalClass:"p4down",
+    voiceLeadingPrinciple:"Minor falling a 4th to major — Am → E major style",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:8.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — strongest resolution into the major destination"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.5, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — diatonic pre-dominant preparation"},
+      {rootOffset:0,  suf:"m",     slash:4,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM over its 3rd — bass descends while upper voices prepare target"},
+    ]
+  },
+
+  // ── TRITONE (±6) ─────────────────────────────────────────────────────────
+  "maj_maj_6": {
+    intervalClass:"tritone",
+    voiceLeadingPrinciple:"Tritone is symmetric — diminished 7th and dom7b5 exploit symmetry for pivot",
+    validScaleContexts:["major","blues","harmonicMinor"],
+    passingChords:[
+      {rootOffset:3,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Diminished 7th equidistant from both chords — symmetric pivot through the tritone"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.0, vibeTag:"blues",     diatonicIn:[],               vlRationale:"FROM as dominant 7th — tritone sub relationship means it directly implies target"},
+      {rootOffset:6,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Dim7 a tritone away — symmetric approach from the other side"},
+      {rootOffset:3,  suf:"7",     slash:null, category:"tritone_sub",       smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Dom7 halfway between the two roots — tritone symmetric pivot"},
+    ]
+  },
+  "maj_min_6": {
+    intervalClass:"tritone",
+    voiceLeadingPrinciple:"Tritone to minor — diminished pivot strongest",
+    validScaleContexts:["harmonicMinor","blues"],
+    passingChords:[
+      {rootOffset:3,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Symmetric dim7 — equidistant from both roots, works as pivot"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant pulling to the tritone-away minor"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:6.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"FROM as dom7 — tritone sub of V7/target, chromatic bass motion"},
+    ]
+  },
+  "min_maj_6": {
+    intervalClass:"tritone",
+    voiceLeadingPrinciple:"Tritone from minor to major — symmetric diminished pivot",
+    validScaleContexts:["harmonicMinor","blues"],
+    passingChords:[
+      {rootOffset:3,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Symmetric dim7 pivot — equidistant from both roots"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target major — dominant preparation across the tritone"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:6.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"FROM minor as dom7 — bluesy tritone pivot motion"},
+    ]
+  },
+  "min_min_6": {
+    intervalClass:"tritone",
+    voiceLeadingPrinciple:"Tritone between minor chords — symmetric diminished, no clear direction",
+    validScaleContexts:["harmonicMinor","blues"],
+    passingChords:[
+      {rootOffset:3,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Symmetric dim7 — equidistant pivot, works in both directions"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:6.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"FROM as dominant — bluesy approach to the tritone target"},
+      {rootOffset:6,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Dim7 at the tritone midpoint — chromatic passage"},
+    ]
+  },
+  "maj_maj_-6": {
+    intervalClass:"tritone",
+    voiceLeadingPrinciple:"Tritone (symmetric — same as +6)",
+    validScaleContexts:["major","blues","harmonicMinor"],
+    passingChords:[
+      {rootOffset:3,  suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"Symmetric dim7 pivot — equidistant from both roots"},
+      {rootOffset:0,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.0, vibeTag:"blues",     diatonicIn:[],               vlRationale:"FROM as dom7 — tritone sub relationship with target"},
+      {rootOffset:3,  suf:"7",     slash:null, category:"tritone_sub",       smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:[],               vlRationale:"Dom7 at the midpoint — classic tritone pivot"},
+    ]
+  },
+
+  // ── MINOR 6TH UP / MAJOR 3RD DOWN (±8) — treated as major 3rd down ──────
+  // These are enharmonically inverted major 3rds — same chromatic mediant logic applies
+  "maj_maj_-8": {
+    intervalClass:"maj3down_wide",
+    voiceLeadingPrinciple:"Wide leap — conceptually invert to major 3rd down, chromatic mediant logic applies",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — strongest approach regardless of direction"},
+      {rootOffset:0,  suf:"",      slash:9,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"FROM over its 6th — descending bass motion toward the lower chord"},
+      {rootOffset:3,  suf:"",      slash:null, category:"chromatic_mediant", smoothnessBase:6.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"Chromatic mediant — shares common tones, bridges the wide interval"},
+    ]
+  },
+
+  // ── MAJOR 6TH UP / MINOR 3RD DOWN (±9) — treated as minor 3rd down ──────
+  "maj_maj_-9": {
+    intervalClass:"min3down_wide",
+    voiceLeadingPrinciple:"Wide interval — invert conceptually to minor 3rd down, same mediant logic",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation"},
+      {rootOffset:0,  suf:"",      slash:7,    category:"contrapuntal",      smoothnessBase:7.0, vibeTag:"gospel",    diatonicIn:["major"],        vlRationale:"FROM over its 5th — pedal approach for the wide leap"},
+      {rootOffset:2,  suf:"m7",    slash:null, category:"secondary_ii",      smoothnessBase:7.0, vibeTag:"jazz",      diatonicIn:["major"],        vlRationale:"ii7 of target — pre-dominant preparation"},
+    ]
+  },
+
+  // ── MINOR 7TH UP (+10) ──────────────────────────────────────────────────
+  "maj_maj_10": {
+    intervalClass:"min7up",
+    voiceLeadingPrinciple:"Minor 7th up — conceptually equivalent to major 2nd down, pivot chord modulation",
+    validScaleContexts:["major","mixolydian"],
+    passingChords:[
+      {rootOffset:10, suf:"",      slash:null, category:"borrowed",          smoothnessBase:7.5, vibeTag:"blues",     diatonicIn:[],               vlRationale:"bVII of FROM — diatonic option for minor 7th ascent (mixolydian)"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation for the wide upward leap"},
+      {rootOffset:5,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"classical", diatonicIn:["major"],        vlRationale:"IV of FROM — subdominant pivot between the two major chords"},
+      {rootOffset:0,  suf:"",      slash:7,    category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"gospel",    diatonicIn:["major"],        vlRationale:"FROM over its 5th — pedal bass while upper voices prepare the leap"},
+    ]
+  },
+  "min_min_10": {
+    intervalClass:"min7up",
+    voiceLeadingPrinciple:"Minor 7th up between minors — bVII pivot or secondary dominant",
+    validScaleContexts:["dorian","harmonicMinor"],
+    passingChords:[
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target minor — secondary dominant across the wide interval"},
+      {rootOffset:3,  suf:"",      slash:null, category:"diatonic_passing",  smoothnessBase:7.0, vibeTag:"modal",     diatonicIn:["dorian","harmonicMinor"],vlRationale:"bIII of FROM — diatonic bridge in minor contexts"},
+      {rootOffset:5,  suf:"m",     slash:null, category:"diatonic_passing",  smoothnessBase:6.5, vibeTag:"dorian",    diatonicIn:["dorian"],       vlRationale:"iv minor — subdominant step in the minor context"},
+    ]
+  },
+
+  // ── MAJOR 7TH UP (+11) ──────────────────────────────────────────────────
+  "maj_maj_11": {
+    intervalClass:"maj7up",
+    voiceLeadingPrinciple:"Major 7th up — enharmonically minor 2nd down, leading-tone approach from below",
+    validScaleContexts:["major","harmonicMinor"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Dim7 on the half-step below target — leading-tone approach from just below"},
+      {rootOffset:0,  suf:"",      slash:11,   category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM over its leading tone — ascending chromatic bass into target"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant preparation for the near-octave ascent"},
+    ]
+  },
+  "min_min_11": {
+    intervalClass:"maj7up",
+    voiceLeadingPrinciple:"Major 7th up between minor chords — leading tone approach",
+    validScaleContexts:["harmonicMinor","dorian"],
+    passingChords:[
+      {rootOffset:11, suf:"dim7",  slash:null, category:"contrapuntal",      smoothnessBase:8.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"Dim7 a half-step below target — resolves up into upper minor"},
+      {rootOffset:0,  suf:"m",     slash:11,   category:"contrapuntal",      smoothnessBase:7.5, vibeTag:"cinematic", diatonicIn:[],               vlRationale:"FROM minor over its leading tone in bass — ascending chromatic approach"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:7.0, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of target — dominant approach from 5th below"},
+    ]
+  },
+
+  // ── FALLBACK / GENERIC (used when no quality-specific key matches) ─────────
+  "any_any_0": {
+    intervalClass:"unison_generic",
+    voiceLeadingPrinciple:"Same root — modal mixture or colour change",
+    validScaleContexts:["major","minor","dorian","mixolydian"],
+    passingChords:[
+      {rootOffset:0,  suf:"sus4",  slash:null, category:"contrapuntal",      smoothnessBase:6.5, vibeTag:"pop",       diatonicIn:["major"],        vlRationale:"Sus4 neutralises quality — floating pivot between chord colours"},
+      {rootOffset:7,  suf:"7",     slash:null, category:"secondary_dominant",smoothnessBase:6.5, vibeTag:"classical", diatonicIn:[],               vlRationale:"V7 of root — dominant reaffirmation"},
+    ]
+  },
+  "any_any_1":  { intervalClass:"min2up_generic",  voiceLeadingPrinciple:"Half-step chromatic ascent",  validScaleContexts:["major","harmonicMinor"], passingChords:[{rootOffset:11,suf:"dim7",slash:null,category:"contrapuntal",smoothnessBase:7.5,vibeTag:"classical",diatonicIn:[],vlRationale:"Leading-tone dim7 — half-step resolution into target"},{rootOffset:6,suf:"7",slash:null,category:"tritone_sub",smoothnessBase:6.5,vibeTag:"jazz",diatonicIn:[],vlRationale:"Tritone substitution — chromatic bass descent"}]},
+  "any_any_-1": { intervalClass:"min2down_generic", voiceLeadingPrinciple:"Half-step chromatic descent", validScaleContexts:["major","harmonicMinor"], passingChords:[{rootOffset:1,suf:"dim7",slash:null,category:"contrapuntal",smoothnessBase:7.5,vibeTag:"classical",diatonicIn:[],vlRationale:"Dim7 above target — resolves down by semitone"},{rootOffset:7,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:7.5,vibeTag:"classical",diatonicIn:[],vlRationale:"V7 of target — authentic cadential approach"}]},
+  "any_any_2":  { intervalClass:"maj2up_generic",   voiceLeadingPrinciple:"Whole-step chromatic ascent",  validScaleContexts:["major","dorian"],         passingChords:[{rootOffset:9,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:7.5,vibeTag:"classical",diatonicIn:[],vlRationale:"V7 of target — secondary dominant"},{rootOffset:1,suf:"dim7",slash:null,category:"contrapuntal",smoothnessBase:7.0,vibeTag:"classical",diatonicIn:[],vlRationale:"Chromatic passing dim7 on the midpoint semitone"}]},
+  "any_any_-2": { intervalClass:"maj2down_generic",  voiceLeadingPrinciple:"Whole-step chromatic descent", validScaleContexts:["major","dorian"],         passingChords:[{rootOffset:7,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:7.5,vibeTag:"classical",diatonicIn:[],vlRationale:"V7 of target — dominant approach"},{rootOffset:11,suf:"dim7",slash:null,category:"contrapuntal",smoothnessBase:7.0,vibeTag:"classical",diatonicIn:[],vlRationale:"Leading-tone dim7 — chromatic descent"}]},
+  "any_any_5":  { intervalClass:"p4up_generic",      voiceLeadingPrinciple:"4th ascent — ii–V preparation", validScaleContexts:["major","dorian"],        passingChords:[{rootOffset:7,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:8.0,vibeTag:"classical",diatonicIn:[],vlRationale:"V7 of target — dominant approach"},{rootOffset:2,suf:"m7",slash:null,category:"secondary_ii",smoothnessBase:7.5,vibeTag:"jazz",diatonicIn:["major"],vlRationale:"ii7 of target — pre-dominant preparation"}]},
+  "any_any_-5": { intervalClass:"p4down_generic",    voiceLeadingPrinciple:"4th descent — authentic cadence", validScaleContexts:["major"],               passingChords:[{rootOffset:0,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:8.5,vibeTag:"classical",diatonicIn:[],vlRationale:"FROM becomes V7 of target — direct dominant-to-tonic"},{rootOffset:2,suf:"m7",slash:null,category:"secondary_ii",smoothnessBase:7.5,vibeTag:"jazz",diatonicIn:["major"],vlRationale:"ii7 of target — pre-dominant"}]},
+  "any_any_7":  { intervalClass:"p5up_generic",      voiceLeadingPrinciple:"5th ascent — pre-dominant",      validScaleContexts:["major","dorian"],        passingChords:[{rootOffset:7,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:8.0,vibeTag:"classical",diatonicIn:[],vlRationale:"V7 of target — dominant preparation"},{rootOffset:2,suf:"m7",slash:null,category:"secondary_ii",smoothnessBase:7.5,vibeTag:"jazz",diatonicIn:["major"],vlRationale:"ii7 of target — diatonic pre-dominant"}]},
+  "any_any_-7": { intervalClass:"p5down_generic",    voiceLeadingPrinciple:"5th descent — dominant motion",   validScaleContexts:["major"],               passingChords:[{rootOffset:2,suf:"m7",slash:null,category:"secondary_ii",smoothnessBase:8.0,vibeTag:"jazz",diatonicIn:["major"],vlRationale:"ii7 of target — full ii–V–I preparation"},{rootOffset:7,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:8.0,vibeTag:"classical",diatonicIn:[],vlRationale:"V7 of target — dominant preparation"}]},
+  "any_any_6":  { intervalClass:"tritone_generic",   voiceLeadingPrinciple:"Tritone — symmetric dim7 pivot",  validScaleContexts:["blues","harmonicMinor"],passingChords:[{rootOffset:3,suf:"dim7",slash:null,category:"contrapuntal",smoothnessBase:7.5,vibeTag:"classical",diatonicIn:[],vlRationale:"Symmetric dim7 — equidistant pivot"},{rootOffset:0,suf:"7",slash:null,category:"secondary_dominant",smoothnessBase:6.5,vibeTag:"blues",diatonicIn:[],vlRationale:"FROM as dom7 — tritone sub of V/target"}]},
+};
+// ── VOICE-LEADING SCORING ENGINE ──────────────────────────────────────────────
+
+// Get pitch classes for a chord
+function getChordPCs(root, suf) {
+  const ri = ((NI(root) % 12) + 12) % 12;
+  const td = CT[suf || ""];
+  if (!td) return new Set([ri]);
+  return new Set(td.f.map(iv => ((ri + iv) % 12 + 12) % 12));
+}
+
+// Get scale pitch classes
+function getScalePCsSet(scaleRoot, scaleType) {
+  const ri = NI(scaleRoot);
+  if (ri === -1 || !SCALES[scaleType]) return null;
+  return new Set(SCALES[scaleType].intervals.map(iv => ((ri + iv) % 12 + 12) % 12));
+}
+
+// Get close-position voicing: [bass, 3rd, 5th, (7th)] as MIDI numbers
+// Bass at octave 3 (MIDI 48+), upper voices within one octave above
+function getCloseVoicing(root, suf) {
+  const ri = ((root % 12) + 12) % 12;
+  const td = CT[suf || ""];
+  if (!td) return [48 + ri];
+  const bass = 48 + ri;
+  const voices = [bass];
+  let prev = bass;
+  for (let i = 1; i < td.f.length; i++) {
+    let note = 48 + ((ri + td.f[i]) % 12 + 12) % 12;
+    while (note <= prev) note += 12;
+    voices.push(note);
+    prev = note;
+  }
+  return voices;
+}
+
+// Check for parallel 5ths or octaves between two voicings (P→TO direction only)
+function parallelPenalty(pVoicing, toVoicing) {
+  let penalty = 0;
+  const minLen = Math.min(pVoicing.length, toVoicing.length);
+  for (let i = 0; i < minLen; i++) {
+    for (let j = i + 1; j < minLen; j++) {
+      const int1 = Math.abs(pVoicing[i] - pVoicing[j]) % 12;
+      const int2 = Math.abs(toVoicing[i] - toVoicing[j]) % 12;
+      const motionI = toVoicing[i] - pVoicing[i];
+      const motionJ = toVoicing[j] - pVoicing[j];
+      const sameDir = (motionI > 0 && motionJ > 0) || (motionI < 0 && motionJ < 0);
+      if (sameDir) {
+        if (int1 === 7 && int2 === 7) penalty += 3.0; // parallel 5th
+        if ((int1 === 0 || int1 === 12) && (int2 === 0 || int2 === 12)) penalty += 3.0; // parallel 8ve
+        // Hidden 5th: outer voices, similar motion, top voice leaps
+        if (i === 0 && j === minLen - 1 && int2 === 7) {
+          const topLeap = Math.abs(toVoicing[j] - pVoicing[j]);
+          if (topLeap > 2) penalty += 1.5;
+        }
+      }
+    }
+  }
+  return Math.min(penalty, 2.0); // cap at 2.0
+}
+
+// Compute composite VL score (0–10) for a passing chord P between FROM and TO
+function computeVLScore(fromRoot, fromSuf, pRoot, pSuf, toRoot, toSuf) {
+  const fromPCs = getChordPCs(fromRoot, fromSuf);
+  const pPCs   = getChordPCs(pRoot,    pSuf);
+  const toPCs  = getChordPCs(toRoot,   toSuf);
+
+  // 1. COMMON TONE RETENTION (max 3.0)
+  let commonFrom = 0, commonTo = 0;
+  for (const pc of pPCs) {
+    if (fromPCs.has(pc)) commonFrom++;
+    if (toPCs.has(pc))   commonTo++;
+  }
+  const ctScore = Math.min(3.0,
+    ((commonFrom + commonTo) / (fromPCs.size + toPCs.size)) * 3.0
+  );
+
+  // 2. UPPER VOICE DIRECTION (max 2.0, min -2.0)
+  const fromV = getCloseVoicing(fromRoot, fromSuf);
+  const pV    = getCloseVoicing(pRoot,    pSuf);
+  const toV   = getCloseVoicing(toRoot,   toSuf);
+
+  const fromTop = fromV[fromV.length - 1];
+  const pTop    = pV[pV.length - 1];
+  const toTop   = toV[toV.length - 1];
+
+  const totalUpperMotion = toTop - fromTop;
+  const upperMotion1     = pTop - fromTop;
+  let upperScore = 0;
+
+  // Directional interpolation: pTop should lie between fromTop and toTop
+  if (totalUpperMotion !== 0) {
+    const sameDir = (upperMotion1 * totalUpperMotion) >= 0;
+    upperScore = sameDir ? 2.0 : -2.0;
+  } else {
+    // Stationary: penalise large upper voice leap
+    upperScore = Math.abs(upperMotion1) <= 2 ? 2.0 : 0.0;
+  }
+  if (Math.abs(upperMotion1) > 4) upperScore -= 1.5;
+  upperScore = Math.max(-2.0, Math.min(2.0, upperScore));
+
+  // 3. LEADING TONE RESOLUTION (max 2.0)
+  const toRootPC = ((NI(toRoot) % 12) + 12) % 12;
+  const lowerLT  = ((toRootPC + 11) % 12); // half-step below TO root
+  const upperLT  = ((toRootPC + 1)  % 12); // half-step above TO root
+  let ltScore = 0;
+  if (pPCs.has(lowerLT)) ltScore += 1.5;
+  if (pPCs.has(upperLT)) ltScore += 0.8;
+  if (pPCs.has(lowerLT) && pPCs.has(upperLT)) ltScore += 0.2; // enclosure bonus
+  ltScore = Math.min(2.0, ltScore);
+
+  // 4. NO PARALLEL 5THS/OCTAVES P→TO (max 2.0)
+  const rawPenalty = parallelPenalty(pV, toV);
+  const parallelScore = 2.0 - rawPenalty;
+
+  // 5. BASS SMOOTHNESS (max 2.0)
+  const pBass  = pV[0];
+  const toBass = toV[0];
+  const bassDelta = Math.min(
+    Math.abs(pBass - toBass) % 12,
+    12 - (Math.abs(pBass - toBass) % 12)
+  );
+  let bassScore;
+  if      (bassDelta === 0)            bassScore = 2.0;
+  else if (bassDelta <= 2)             bassScore = 1.5;
+  else if (bassDelta <= 4)             bassScore = 1.0;
+  else if (bassDelta <= 7)             bassScore = 0.5;
+  else                                 bassScore = 0.0;
+
+  return ctScore + upperScore + ltScore + parallelScore + bassScore;
+}
+
+// Label a chord's relationship to the current scale
+function labelScaleContext(pRoot, pSuf, scaleRoot, scaleType) {
+  const spcs = getScalePCsSet(scaleRoot, scaleType);
+  if (!spcs) return 'diatonic';
+  const pPCs = getChordPCs(pRoot, pSuf);
+  const outside = [...pPCs].filter(pc => !spcs.has(pc));
+  if (outside.length === 0) return 'diatonic';
+
+  // Secondary dominant check: dom7 whose root is P5 above a scale degree
+  if (pSuf === '7' || pSuf === 'dom7') {
+    const pRootPC = ((pRoot % 12) + 12) % 12;
+    const resolution = ((pRootPC + 5) % 12 + 12) % 12; // root + P4 = resolution target
+    if (spcs.has(resolution) && outside.length <= 1) return 'secondary_dominant';
+  }
+
+  // Borrowed: check parallel minor / major / dorian / mixolydian
+  const borrowedScales = ['maj','min','hmin','dor','mix'];
+  const scaleRootMIDI = NI(scaleRoot);
+  for (const bType of borrowedScales) {
+    if (bType === scaleType) continue;
+    if (!SCALES[bType]) continue;
+    const bPCs = new Set(SCALES[bType].intervals.map(iv => ((scaleRootMIDI + iv) % 12 + 12) % 12));
+    if ([...pPCs].every(pc => bPCs.has(pc))) return 'borrowed';
+  }
+
+  return outside.length >= 2 ? 'chromatic' : 'borrowed';
+}
+
+// ── MAIN ENGINE ENTRY POINT ───────────────────────────────────────────────────
+function computePassingChords(fromRoot, fromSuf, toRoot, toSuf, scaleRoot, scaleType) {
+  const fi = ((NI(fromRoot) % 12) + 12) % 12;
+  const ti = ((NI(toRoot) % 12) + 12) % 12;
+
+  // STEP 1: Compute signed intervalPC (-6 to +6)
+  const raw = ((ti - fi) % 12 + 12) % 12;
+  const intervalPC = raw > 6 ? raw - 12 : raw;
+
+  // STEP 2: Build DB key — try specific first, fallback to generic
+  const fromQ = normQuality(fromSuf);
+  const toQ   = normQuality(toSuf);
+  const specificKey = `${fromQ}_${toQ}_${intervalPC}`;
+  const fallbackKey = `any_any_${intervalPC}`;
+  const dbEntry = TRANSITION_DB[specificKey] || TRANSITION_DB[fallbackKey];
+
+  // STEP 3: Collect candidates from DB
+  let candidates = [];
+  if (dbEntry) {
+    for (const pc of dbEntry.passingChords) {
+      const actualRoot = ((fi + pc.rootOffset) % 12 + 12) % 12;
+      const actualBass = pc.slash !== null ? ((fi + pc.slash) % 12 + 12) % 12 : null;
+      candidates.push({ ...pc, root: actualRoot, bass: actualBass,
+                        fromDbKey: specificKey || fallbackKey });
+    }
+  }
+
+  // STEP 4: Supplement with algorithmic candidates
+  candidates = candidates.concat(generateAlgorithmicCandidates(fi, fromSuf, ti, toSuf, intervalPC));
+
+  // STEP 5: Deduplicate by (root, suf, slash)
+  const seen = new Set();
+  candidates = candidates.filter(c => {
+    const k = `${c.root}|${c.suf}|${c.bass ?? 'n'}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  // STEP 6: Score each candidate with full VL pipeline
+  const scaleAdj = { diatonic: 1.0, secondary_dominant: 0, borrowed: -0.5, chromatic: -1.5 };
+  const scored = candidates.map(c => {
+    const vlScore    = computeVLScore(fi, fromSuf, c.root, c.suf, ti, toSuf);
+    const scaleTag   = scaleRoot && scaleType
+                       ? labelScaleContext(c.root, c.suf, scaleRoot, scaleType)
+                       : 'diatonic';
+    const scaleBonus = scaleAdj[scaleTag] ?? 0;
+    const finalScore = Math.max(0, Math.min(10,
+      vlScore + (c.smoothnessBase ?? 0) + scaleBonus
+    ));
+    return { ...c, vlScore, scaleTag, finalScore };
+  });
+
+  // STEP 7: Filter disqualified (too low score)
+  const filtered = scored.filter(c => c.finalScore > 1.5);
+
+  // STEP 8: Sort — diatonic/secondary first, then by finalScore
+  const rank = { diatonic: 0, secondary_dominant: 1, borrowed: 2, chromatic: 3 };
+  filtered.sort((a, b) => {
+    const rd = (rank[a.scaleTag] ?? 3) - (rank[b.scaleTag] ?? 3);
+    if (rd !== 0) return rd;
+    return b.finalScore - a.finalScore;
+  });
+
+  // STEP 9: Build result objects
+  return filtered.map(c => buildResultObject(c, intervalPC, fromRoot, fromSuf, toRoot, toSuf));
+}
+
+// Normalise chord suffix to the quality keys used in the DB
+function normQuality(suf) {
+  if (!suf || suf === '' || suf === 'maj' || suf === 'add9' || suf === 'maj7' ||
+      suf === '6' || suf === 'maj9' || suf === 'sus2' || suf === 'sus4' ||
+      suf === '6/9' || suf === 'aug' || suf === 'b5') return 'maj';
+  if (suf === 'm' || suf === 'm7' || suf === 'm9' || suf === 'madd9' ||
+      suf === 'm6' || suf === 'm6/9' || suf === 'mmaj7' || suf === 'm11' ||
+      suf === 'm13') return 'min';
+  if (suf === '7' || suf === '9' || suf === '7sus4' || suf === '9sus4' ||
+      suf === '7b9' || suf === '7#9' || suf === '7#11' || suf === '13' ||
+      suf === 'aug7') return 'dom7';
+  if (suf === 'dim' || suf === 'dim7') return 'dim';
+  if (suf === 'm7b5') return 'hdim';
+  return 'maj'; // safe fallback
+}
+
+// Algorithmic supplement — generates standard target-derived candidates
+// These are scored by VL, so FROM-context naturally filters them
+function generateAlgorithmicCandidates(fi, fromSuf, ti, toSuf, intervalPC) {
+  const results = [];
+  const push = (root, suf, slash, cat, base, vibe) => {
+    const r = ((root % 12) + 12) % 12;
+    results.push({ root: r, suf, bass: slash !== null ? ((slash % 12)+12)%12 : null,
+                   slash: slash !== null ? ((slash % 12)+12)%12 : null,
+                   category: cat, smoothnessBase: base, vibeTag: vibe,
+                   diatonicIn: [], vlRationale: '' });
+  };
+
+  // Secondary dominant of TO
+  push((ti + 7) % 12, '7', null, 'secondary_dominant', 6.0, 'classical');
+  // ii7 of TO
+  push((ti + 2) % 12, 'm7', null, 'secondary_ii', 5.5, 'jazz');
+  // Tritone sub of V/TO
+  push((ti + 1) % 12, '7', null, 'tritone_sub', 5.0, 'jazz');
+  // Leading-tone dim7 of TO
+  push((ti + 11) % 12, 'dim7', null, 'contrapuntal', 5.5, 'classical');
+  // iv of TO
+  push((ti + 5) % 12, 'm', null, 'diatonic_passing', 4.5, 'gospel');
+  // IV/V slash
+  push((ti + 5) % 12, '', (ti + 7) % 12, 'contrapuntal', 4.5, 'gospel');
+  // Chromatic passing dim between FROM and TO
+  if (Math.abs(intervalPC) >= 2) {
+    const dir = intervalPC > 0 ? 1 : -1;
+    push(fi + dir, 'dim7', null, 'contrapuntal', 4.5, 'cinematic');
+  }
+
+  return results;
+}
+
+// Build the final result object consumed by the React UI
+function buildResultObject(c, intervalPC, fromRoot, fromSuf, toRoot, toSuf) {
+  const rootName = NN(c.root);
+  const baseName = c.bass !== null ? NN(c.bass) : null;
+  const ctSuf    = CT[c.suf] || CT[''];
+
+  // Generate name
+  const name = baseName ? `${rootName}${c.suf}/${baseName}` : `${rootName}${c.suf}`;
+
+  // Description from vlRationale (DB entry) or generated
+  const desc = c.vlRationale ||
+    `${categoryLabel(c.category)} — connects ${fromRoot}${fromSuf} to ${toRoot}${toSuf}`;
+
+  // fromContext: common tones with FROM
+  const fromPCs = getChordPCs(fromRoot, fromSuf);
+  const pPCs    = getChordPCs(c.root, c.suf);
+  const sharedFrom = [...pPCs].filter(pc => fromPCs.has(pc)).map(pc => NN(pc));
+  const fromCtx = sharedFrom.length > 0
+    ? `Shares ${sharedFrom.join(', ')} with ${fromRoot}${fromSuf}`
+    : `No common tones with ${fromRoot}${fromSuf}`;
+
+  // toContext: leading tone or common tone resolution
+  const toPCs   = getChordPCs(toRoot, toSuf);
+  const sharedTo = [...pPCs].filter(pc => toPCs.has(pc)).map(pc => NN(pc));
+  const toRootPC = ((NI(toRoot) % 12) + 12) % 12;
+  const hasLT    = pPCs.has(((toRootPC + 11) % 12));
+  const toCtx = hasLT
+    ? `Contains leading tone → ${toRoot}`
+    : sharedTo.length > 0
+      ? `Shares ${sharedTo.join(', ')} with ${toRoot}${toSuf}`
+      : `No common tones with ${toRoot}${toSuf}`;
+
+  // Vibe tag display
+  const vibeMap = {
+    classical:'Classical', jazz:'Jazz', gospel:'Gospel', pop:'Pop',
+    blues:'Blues', latin:'Latin', modal:'Modal', cinematic:'Cinematic',
+    dorian:'Dorian', 'neo-soul':'Neo-Soul'
+  };
+  const vibeDisplay = vibeMap[c.vibeTag] || c.vibeTag || 'General';
+
+  return {
+    root:         rootName,
+    suf:          c.suf,
+    slash:        baseName,
+    name,
+    description:  desc,
+    vibeTag:      vibeDisplay,
+    scaleTag:     c.scaleTag,
+    smoothness:   Math.round(c.finalScore * 10) / 10,
+    ruleCategory: c.category,
+    vlRationale:  desc,
+    fromContext:  fromCtx,
+    toContext:    toCtx,
+    diatonicIn:   c.diatonicIn || [],
+    category:     c.category,
+    intervalPC,
+  };
+}
+
+function categoryLabel(cat) {
+  const m = {
+    secondary_dominant:'Secondary Dominant', secondary_ii:'Predominant (ii7)',
+    tritone_sub:'Tritone Sub', diatonic_passing:'Diatonic Passing',
+    chromatic_mediant:'Chromatic Mediant', contrapuntal:'Chromatic/Contrapuntal',
+    borrowed:'Borrowed', approach_chord:'Approach Chord'
+  };
+  return m[cat] || cat;
+}
+
+// General mode: approaching a single target, use V-of-target as dummy FROM
+function computeGeneralPassingChords(toRoot, toSuf, scaleRoot, scaleType) {
+  const fromRoot = ((NI(toRoot) + 7) % 12 + 12) % 12;
+  return computePassingChords(fromRoot, '', toRoot, toSuf, scaleRoot, scaleType);
+}
+
+const WS=[0,2,4,5,7,9,11],BK={1:0.6,3:1.6,6:3.6,8:4.6,10:5.6};
+const isW=s=>WS.includes(((s%12)+12)%12);
+function buildMidi(names,base=4){let prev=-1;return names.map(n=>{const s=NI(n);let midi=base*12+s;while(midi<=prev)midi+=12;prev=midi;return{note:n,midi};});}
+function buildInv(rs,formula,inv){
+  const rot=[...formula.slice(inv),...formula.slice(0,inv)];
+  const bs=(rs+formula[inv])%12;let bm=4*12+bs;
+  while(Math.floor(bm/12)<4)bm+=12;while(Math.floor(bm/12)>4)bm-=12;
+  let prev=bm-1;
+  return rot.map(interval=>{const as=((rs+interval)%12+12)%12;let midi=prev+1;while(((midi%12)+12)%12!==as)midi++;prev=midi;return{note:NN(midi),midi,interval};});
+}
+function PianoKbd({midiNotes,colors,small}){
+  if(!midiNotes||!midiNotes.length)return null;
+  const lo=Math.min(...midiNotes.map(n=>n.midi)),hi=Math.max(...midiNotes.map(n=>n.midi));
+  const sm=Math.floor(lo/12)*12,em=(Math.floor(hi/12)+1)*12;
+  const W=small?26:34,HW=small?85:125,HB=small?52:78,BW=small?17:22;
+  const whites=[],blacks=[];let wi=0;
+  for(let midi=sm;midi<=em;midi++){const s=((midi%12)+12)%12;if(isW(s)){whites.push({midi,s,x:wi*W});wi++;}}
+  for(let midi=sm;midi<em;midi++){const s=((midi%12)+12)%12;if(!isW(s)&&BK[s]!==undefined){const oo=Math.floor((midi-sm)/12)*7;blacks.push({midi,s,x:(oo+BK[s])*W+(W-BW)/2});}}
+  const tw=wi*W+2;
+  const gc=midi=>{const i=midiNotes.findIndex(n=>n.midi===midi);return i!==-1?(colors?.[i]||"#f97316"):null;};
+  const gn=midi=>{const n=midiNotes.find(n=>n.midi===midi);return n?n.note:NN(midi);};
+  return(
+    <div style={{overflowX:"auto"}}>
+      <svg width={tw} height={HW+22} viewBox={`0 0 ${tw} ${HW+22}`} style={{display:"block",margin:"0 auto"}}>
+        {whites.map((k,i)=>{const c=gc(k.midi);return<g key={i}><rect x={k.x+1} y={0} width={W-2} height={HW} rx={3} fill={c||"#f8fafc"} stroke={c||"#94a3b8"} strokeWidth={c?2:1}/>{c&&<text x={k.x+W/2} y={HW-7} textAnchor="middle" fill="#111827" fontSize={small?8:11} fontWeight="800">{gn(k.midi)}</text>}{k.s===0&&<text x={k.x+W/2} y={HW+16} textAnchor="middle" fill="#475569" fontSize={small?7:9}>C{Math.floor(k.midi/12)}</text>}</g>;})}
+        {blacks.map((k,i)=>{const c=gc(k.midi);return<g key={i}><rect x={k.x} y={0} width={BW} height={HB} rx={2} fill={c||"#1e293b"} stroke={c?"#fff":"#0f172a"} strokeWidth={c?2:1}/>{c&&<text x={k.x+BW/2} y={HB-5} textAnchor="middle" fill="#fff" fontSize={small?7:9} fontWeight="800">{gn(k.midi)}</text>}</g>;})}
+      </svg>
+    </div>
+  );
+}
+function MiniChordKbd({root,suf,slash,color}){
+  const formula=(CT[suf]||CT[""]).f,ri=NI(root);
+  const cnames=formula.map(iv=>NN(ri+iv));
+  let midi=buildMidi(cnames,4),cols=midi.map((_,i)=>i===0?color:color+"bb");
+  if(slash){const lo=Math.min(...midi.map(n=>n.midi)),bi=NI(slash);let bm=lo-1;while(((bm%12)+12)%12!==bi)bm--;midi=[{note:slash,midi:bm},...midi];cols=["#fff",...cols];}
+  return(<div style={{background:"#0f172a",borderRadius:9,padding:"9px 11px",minWidth:150}}><div style={{fontWeight:700,color,fontSize:13,marginBottom:2}}>{slash?`${root}${suf}/${slash}`:`${root}${suf}`}</div><div style={{fontSize:10,color:"#64748b",marginBottom:5}}>{slash?`Bass:${slash} | ${cnames.join("–")}`:cnames.join(" – ")}</div><PianoKbd midiNotes={midi} colors={cols} small={true}/></div>);
+}
+function Fretboard({voicing,chordNotes}){
+  const fn=voicing.map((f,si)=>f<0?null:NN((OS[si]+f)%12));
+  const af=voicing.filter(f=>f>0),mf=af.length?Math.min(...af):1,sf=mf>3?mf-1:1;
+  const frets=Array.from({length:5},(_,i)=>sf+i);
+  const nc=note=>{if(!note||!chordNotes.includes(note))return"#6b7280";const idx=chordNotes.indexOf(note);return["#f97316","#34d399","#facc15","#60a5fa","#c084fc","#fb923c","#e879f9","#4ade80"][idx]||"#9ca3af";};
+  return(<div style={{overflowX:"auto"}}><svg width="460" height="210" viewBox="0 0 460 210" style={{display:"block",margin:"0 auto"}}>{frets.map((f,fi)=><text key={f} x={100+fi*66+33} y={16} textAnchor="middle" fill="#6b7280" fontSize="11">{f}</text>)}{[0,1,2,3,4,5].map(si=>{const y=35+si*28;return<g key={si}><text x={36} y={y+4} textAnchor="middle" fill="#9ca3af" fontSize="10">{SN[si]}</text>{voicing[si]===-1?<text x={58} y={y+4} textAnchor="middle" fill="#ef4444" fontSize="13" fontWeight="bold">×</text>:voicing[si]===0?<circle cx={58} cy={y} r={9} fill="none" stroke={nc(fn[si])} strokeWidth={2}/>:null}<line x1={76} y1={y} x2={440} y2={y} stroke="#374151" strokeWidth={si<2?2.5:si<4?1.8:1.2}/></g>;})}{ [0,...frets].map((f,fi)=>{const x=76+fi*66;return<line key={fi} x1={x} y1={28} x2={x} y2={196} stroke={fi===0?"#9ca3af":"#4b5563"} strokeWidth={fi===0?3:1}/>;})}{[0,1,2,3,4,5].map(si=>{const fret=voicing[si];if(fret<=0)return null;const fi=frets.indexOf(fret);if(fi===-1)return null;const x=76+fi*66+33,y=35+si*28,note=fn[si];return<g key={si}><circle cx={x} cy={y} r={13} fill={nc(note)}/><text x={x} y={y+4} textAnchor="middle" fill="#111827" fontSize="10" fontWeight="bold">{note}</text></g>;})}</svg></div>);
+}
+function ChordSelector({groups,selRoot,selSuf,onRoot,onSuf,showEnharmonic,showFlat,onToggleFlat}){
+  const enh=ENHARMONICS[selRoot];
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:12}}>
+      <div style={{background:"#1e293b",borderRadius:12,padding:"14px 16px"}}>
+        <div style={{fontSize:11,color:"#64748b",textTransform:"uppercase",letterSpacing:1,marginBottom:8,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <span>Root Note</span>
+          {showEnharmonic&&enh&&<button onClick={onToggleFlat} style={{padding:"2px 9px",borderRadius:20,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:11}}>Use {showFlat?ENHARMONICS[enh]||selRoot:enh}</button>}
+        </div>
+        <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:6}}>
+          {ROOT_WHITES.map(r=><button key={r} onClick={()=>onRoot(r)} style={{padding:"6px 12px",borderRadius:9,background:selRoot===r?"#f97316":"#0f172a",border:`2px solid ${selRoot===r?"#f97316":"#334155"}`,color:selRoot===r?"#111827":"#f1f5f9",fontWeight:700,fontSize:14}}>{r}</button>)}
+        </div>
+        <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+          {ROOT_SHARPS.map(r=>{const flat=ENHARMONICS[r];const displayed=showFlat?flat:r;const active=selRoot===r||selRoot===flat;return<button key={r} onClick={()=>onRoot(showFlat?flat:r)} style={{padding:"5px 10px",borderRadius:9,background:active?"#7c3aed":"#0f172a",border:`2px solid ${active?"#a78bfa":"#334155"}`,color:active?"#fff":"#a78bfa",fontWeight:700,fontSize:13}}>{displayed}</button>;})}
+          <button onClick={onToggleFlat} style={{padding:"5px 10px",borderRadius:9,background:"#0f172a",border:"1px solid #334155",color:"#64748b",fontSize:11,marginLeft:4}}>{showFlat?"Show ♯":"Show ♭"}</button>
+        </div>
+      </div>
+      <div style={{background:"#1e293b",borderRadius:12,padding:"14px 16px",display:"flex",flexDirection:"column",gap:10}}>
+        <div style={{fontSize:11,color:"#64748b",textTransform:"uppercase",letterSpacing:1,marginBottom:2}}>Chord Type</div>
+        {groups.map(g=>(<div key={g.label}><div style={{fontSize:10,color:"#475569",marginBottom:5,letterSpacing:0.5}}>{g.label}</div><div style={{display:"flex",flexWrap:"wrap",gap:5}}>{g.types.map(([suf,lbl])=><button key={suf} onClick={()=>onSuf(suf)} style={{padding:"5px 11px",borderRadius:9,background:selSuf===suf?"#f97316":"#0f172a",border:`2px solid ${selSuf===suf?"#f97316":"#2d3748"}`,color:selSuf===suf?"#111827":"#94a3b8",fontWeight:selSuf===suf?700:400,fontSize:12}}>{lbl}</button>)}</div></div>))}
+      </div>
+    </div>
+  );
+}
+
+function GuitarView(){
+  const [selRoot,setSelRoot]=useState("C"),[selSuf,setSelSuf]=useState(""),[showFlat,setShowFlat]=useState(false);
+  const [chord,setChord]=useState(null),[err,setErr]=useState("");
+  const go=(root,suf)=>{
+    const r=root||selRoot,s=suf!==undefined?suf:selSuf;
+    const key=r+(s||"");const voicing=GV[key];
+    if(!voicing){setErr(`No guitar voicing for "${key}". ${CT[s]?"Try Piano view.":""}`);setChord(null);return;}
+    const ri=NI(r),td=CT[s];const notes=td.f.map(iv=>NN(ri+iv));
+    const fn=voicing.map((f,si)=>f<0?null:NN((OS[si]+f)%12));
+    const played=fn.filter(Boolean),bass=played[0];
+    let inv=null;
+    if(bass===r)inv={t:"Root Position",d:`${r} is lowest — most stable.`};
+    else{const i=notes.indexOf(bass);if(i===1)inv={t:"1st Inversion",d:`3rd (${bass}) in bass.`};else if(i===2)inv={t:"2nd Inversion",d:`5th (${bass}) in bass.`};else if(i===3)inv={t:"3rd Inversion",d:`7th (${bass}) in bass.`};}
+    const dupes=[...new Set(notes.filter(n=>played.filter(p=>p===n).length>1))];
+    setErr("");setChord({root:r,suf:s,td,notes,voicing,fn,inv,dupes,enh:ENHARMONICS[r]});
+  };
+  const handleRoot=r=>{setSelRoot(r);go(r,undefined);};
+  const handleSuf=s=>{setSelSuf(s);go(undefined,s);};
+  useMemo(()=>go(selRoot,selSuf),[]);
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <ChordSelector groups={CHORD_GROUPS_GUITAR} selRoot={selRoot} selSuf={selSuf} onRoot={handleRoot} onSuf={handleSuf} showEnharmonic={false} showFlat={showFlat} onToggleFlat={()=>setShowFlat(f=>!f)}/>
+      {err&&<div style={{background:"#450a0a",border:"1px solid #ef4444",borderRadius:9,padding:"10px 14px",color:"#fca5a5"}}>{err}</div>}
+      {chord&&<>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #f97316"}}>
+          <h3 style={{fontSize:19,fontWeight:700,marginBottom:4}}>{chord.root}{chord.suf} — {chord.td.n}{chord.enh?<span style={{color:"#475569",fontSize:13,fontWeight:400}}> (also {chord.enh}{chord.suf})</span>:""}</h3>
+          <div style={{display:"flex",gap:7,flexWrap:"wrap",marginBottom:8}}>{chord.notes.map((n,i)=><span key={i} style={{padding:"3px 11px",borderRadius:20,background:"#0f172a",border:`2px solid ${ivc(chord.td.iv[i])}`,color:ivc(chord.td.iv[i]),fontWeight:700,fontSize:13}}>{n}</span>)}</div>
+          <p style={{color:"#64748b",fontSize:12,margin:0}}>On keyboard: <strong style={{color:"#f1f5f9"}}>{chord.notes.join(" – ")}</strong></p>
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}>
+          <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Fretboard</div>
+          <Fretboard voicing={chord.voicing} chordNotes={chord.notes}/>
+          <p style={{fontSize:11,color:"#64748b",textAlign:"center",marginTop:6}}>×=muted · ○=open · Colored=fretted</p>
+        </div>
+        {chord.dupes.length>0&&<div style={{background:"#1e293b",borderRadius:12,padding:"12px 16px",borderLeft:"4px solid #facc15"}}><span style={{color:"#facc15",fontWeight:700}}>Doubled notes: </span><span style={{color:"#94a3b8",fontSize:13}}>{chord.dupes.join(", ")} appear on multiple strings — notes repeat for fullness.</span></div>}
+        {chord.inv&&<div style={{background:"#1e293b",borderRadius:12,padding:"12px 16px",borderLeft:"4px solid #60a5fa"}}><span style={{color:"#60a5fa",fontWeight:700}}>{chord.inv.t}: </span><span style={{color:"#94a3b8",fontSize:13}}>{chord.inv.d}</span></div>}
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}>
+          <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Interval Breakdown</div>
+          <div style={{display:"flex",flexDirection:"column",gap:9}}>{chord.td.iv.map((iv,i)=>{const info=IE[iv];return(<div key={i} style={{display:"flex",gap:11,alignItems:"flex-start"}}><div style={{minWidth:40,height:40,borderRadius:8,background:(info?.color||"#9ca3af")+"22",border:`2px solid ${info?.color||"#9ca3af"}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}><span style={{color:info?.color||"#9ca3af",fontWeight:800,fontSize:11}}>{chord.notes[i]}</span><span style={{color:info?.color||"#9ca3af",fontSize:8}}>{iv}</span></div><div><div style={{fontWeight:600,color:"#f1f5f9",fontSize:13}}>{chord.notes[i]} — {info?.full||iv}</div><div style={{color:"#94a3b8",fontSize:12,marginTop:1}}>{info?.why}</div></div></div>);})}</div>
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}>
+          <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>String by String</div>
+          <div style={{display:"flex",flexDirection:"column",gap:8}}>{chord.fn.map((note,si)=>{if(note===null)return(<div key={si} style={{display:"flex",gap:12,alignItems:"center"}}><span style={{minWidth:36,color:"#64748b",fontSize:13}}>{SN[si]}</span><span style={{color:"#ef4444",fontWeight:600,fontSize:13}}>Muted</span></div>);const ivIdx=chord.notes.indexOf(note),iv=ivIdx!==-1?chord.td.iv[ivIdx]:null,info=iv?IE[iv]:null;return(<div key={si} style={{display:"flex",gap:12,alignItems:"center"}}><span style={{minWidth:36,color:"#64748b",fontSize:13}}>{SN[si]}</span><span style={{fontWeight:700,color:info?.color||"#9ca3af",minWidth:24,fontSize:13}}>{note}</span>{info&&<span style={{color:"#64748b",fontSize:12}}>{info.full}</span>}</div>);})}</div>
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"14px 18px",borderLeft:"4px solid #a78bfa"}}>
+          <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:5}}>Why It Works</div>
+          <p style={{color:"#c4b5fd",fontSize:13,lineHeight:1.6}}>{chord.td.t}</p>
+        </div>
+      </>}
+    </div>
+  );
+}
+
+const INAMES=["Root Position","1st Inversion","2nd Inversion","3rd Inversion","4th Inversion","5th Inversion"];
+const IDESC=[n=>`${n} — root in the bass. Most stable.`,n=>`${n} — 3rd in bass. Smooth voice leading.`,n=>`${n} — 5th in bass. Forward momentum.`,n=>`${n} — 7th in bass. Tension toward resolution.`,n=>`${n} — 9th in bass. Advanced jazz voicing.`,n=>`${n} — 11th in bass. Extended jazz voicing.`];
+
+function PianoView(){
+  const [selRoot,setSelRoot]=useState("C"),[selSuf,setSelSuf]=useState(""),[showFlat,setShowFlat]=useState(false);
+  const [slash,setSlash]=useState(""),[slashActive,setSlashActive]=useState(false);
+  const [chord,setChord]=useState(null),[err,setErr]=useState("");
+  const [inv,setInv]=useState(0),[hand,setHand]=useState("rh");
+  const go=(root,suf,sl)=>{
+    const r=root||selRoot,s=suf!==undefined?suf:selSuf,slNote=sl!==undefined?sl:slash;
+    const ri=NI(r);if(ri===-1){setErr("Unknown root note.");setChord(null);return;}
+    const parsedSlash=(slashActive&&slNote&&NI(slNote)!==-1)?slNote:null;
+    setErr("");setInv(0);setChord({root:r,suf:s,slash:parsedSlash,td:CT[s],rs:ri,enh:ENHARMONICS[r]});
+  };
+  const handleRoot=r=>{setSelRoot(r);go(r,undefined,undefined);};
+  const handleSuf=s=>{setSelSuf(s);go(undefined,s,undefined);};
+  useMemo(()=>go(selRoot,selSuf,slash),[]);
+  const id=useMemo(()=>{
+    if(!chord)return null;
+    const notes=buildInv(chord.rs,chord.td.f,inv);
+    const ri=[...chord.td.iv.slice(inv),...chord.td.iv.slice(0,inv)];
+    const ft=FT[chord.suf]||FT[""];const fr=ft[hand][Math.min(inv,ft[hand].length-1)];
+    let allNotes=notes,allCols=notes.map((_,i)=>ivc(ri[i]));
+    if(chord.slash){const bi=NI(chord.slash),lo=Math.min(...notes.map(n=>n.midi));let bm=lo-1;while(((bm%12)+12)%12!==bi)bm--;allNotes=[{note:chord.slash,midi:bm},...notes];allCols=["#ffffff",...allCols];}
+    return{notes,ri,fr,allNotes,allCols};
+  },[chord,inv,hand]);
+  const rn=useMemo(()=>chord?buildInv(chord.rs,chord.td.f,0):[],[chord]);
+  const maxI=chord?chord.td.f.length-1:0,invN=INAMES[inv]||INAMES[0];
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <ChordSelector groups={CHORD_GROUPS_PIANO} selRoot={selRoot} selSuf={selSuf} onRoot={handleRoot} onSuf={handleSuf} showEnharmonic={true} showFlat={showFlat} onToggleFlat={()=>setShowFlat(f=>!f)}/>
+      <div style={{background:"#1e293b",borderRadius:12,padding:"12px 16px",display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+        <button onClick={()=>{setSlashActive(a=>!a);if(slashActive){setSlash("");go(undefined,undefined,"");}}} style={{padding:"5px 13px",borderRadius:9,background:slashActive?"#7c3aed":"#0f172a",border:`2px solid ${slashActive?"#a78bfa":"#334155"}`,color:slashActive?"#fff":"#94a3b8",fontWeight:700,fontSize:12}}>Slash Chord /</button>
+        {slashActive&&<><span style={{color:"#64748b",fontSize:12}}>Bass note:</span><div style={{display:"flex",gap:4,flexWrap:"wrap"}}>{[...ROOT_WHITES,...(showFlat?ROOT_FLATS:ROOT_SHARPS)].map(r=><button key={r} onClick={()=>{setSlash(r);go(undefined,undefined,r);}} style={{padding:"4px 9px",borderRadius:8,background:slash===r?"#a78bfa":"#0f172a",border:`1px solid ${slash===r?"#a78bfa":"#334155"}`,color:slash===r?"#111827":"#94a3b8",fontWeight:slash===r?700:400,fontSize:12}}>{r}</button>)}<button onClick={()=>{setSlash("");go(undefined,undefined,"");}} style={{padding:"4px 9px",borderRadius:8,background:"#0f172a",border:"1px solid #334155",color:"#ef4444",fontSize:11}}>×</button></div></>}
+      </div>
+      {err&&<div style={{background:"#450a0a",border:"1px solid #ef4444",borderRadius:9,padding:"10px 14px",color:"#fca5a5"}}>{err}</div>}
+      {chord&&id&&<>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #f97316"}}>
+          <h3 style={{fontSize:19,fontWeight:700,marginBottom:4}}>{chord.slash?`${chord.root}${chord.suf}/${chord.slash}`:`${chord.root}${chord.suf}`} — {chord.td.n}{chord.enh&&<span style={{color:"#475569",fontSize:13,fontWeight:400}}> (also {chord.enh}{chord.suf}{chord.slash?`/${chord.slash}`:""})</span>}{chord.slash&&<span style={{color:"#64748b",fontSize:13,fontWeight:400}}> · slash chord</span>}</h3>
+          <p style={{color:"#64748b",fontSize:11,marginBottom:7}}>Root position chord tones:</p>
+          <div style={{display:"flex",gap:7,flexWrap:"wrap",marginBottom:chord.slash?8:0}}>{chord.td.iv.map((iv,i)=><span key={i} style={{padding:"3px 11px",borderRadius:20,background:"#0f172a",border:`2px solid ${ivc(iv)}`,color:ivc(iv),fontWeight:700,fontSize:13}}>{rn[i]?.note}</span>)}</div>
+          {chord.slash&&<div style={{marginTop:8,padding:"5px 10px",borderRadius:7,background:"#0f172a",border:"1px solid #fff3",display:"inline-block"}}><span style={{color:"#94a3b8",fontSize:11}}>Bass note: </span><span style={{color:"#fff",fontWeight:700}}>{chord.slash}</span></div>}
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #facc15"}}>
+          <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Inversion</div>
+          <div style={{display:"flex",gap:7,flexWrap:"wrap",marginBottom:10}}>{Array.from({length:maxI+1},(_,i)=><button key={i} onClick={()=>setInv(i)} style={{padding:"5px 13px",borderRadius:9,border:`2px solid ${inv===i?"#facc15":"#334155"}`,background:inv===i?"#facc15":"#0f172a",color:inv===i?"#111827":"#94a3b8",fontWeight:700,fontSize:12}}>{["Root","1st","2nd","3rd","4th","5th"][i]}</button>)}</div>
+          <div style={{background:"#0f172a",borderRadius:9,padding:"9px 13px",marginBottom:9}}><span style={{color:"#facc15",fontWeight:700}}>{invN} </span><span style={{color:"#94a3b8",fontSize:12}}>— bass: </span><span style={{color:"#f1f5f9",fontWeight:700}}>{id.notes[0]?.note}</span><p style={{color:"#64748b",fontSize:11,marginTop:3}}>{(IDESC[inv]||IDESC[0])(invN)}</p></div>
+          <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{id.notes.map((n,i)=><span key={i} style={{padding:"3px 11px",borderRadius:20,background:"#0f172a",border:`2px solid ${ivc(id.ri[i])}`,color:ivc(id.ri[i]),fontWeight:700,fontSize:13}}>{n.note}</span>)}</div>
+          <p style={{color:"#475569",fontSize:11,marginTop:6}}>↑ Notes as played low → high</p>
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Keyboard — {invN}{chord.slash?` (bass: ${chord.slash})`:""}</div><PianoKbd midiNotes={id.allNotes} colors={id.allCols}/></div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #34d399"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1}}>Fingering — {invN}</div><div style={{display:"flex",gap:5}}>{["rh","lh"].map(h=><button key={h} onClick={()=>setHand(h)} style={{padding:"4px 11px",borderRadius:20,background:hand===h?"#34d399":"#0f172a",color:hand===h?"#111827":"#94a3b8",border:"1px solid #334155",fontWeight:700,fontSize:11}}>{h==="rh"?"Right":"Left"}</button>)}</div></div>
+          <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{id.notes.map((n,i)=>{const f=id.fr?.[i]||"–",fn2={1:"Thumb",2:"Index",3:"Middle",4:"Ring",5:"Pinky"},c=ivc(id.ri[i]);return(<div key={i} style={{textAlign:"center"}}><div style={{width:42,height:42,borderRadius:21,background:c+"22",border:`2px solid ${c}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,fontWeight:800,color:c,margin:"0 auto"}}>{f}</div><div style={{color:"#f1f5f9",fontWeight:700,fontSize:11,marginTop:4}}>{n.note}</div><div style={{color:"#64748b",fontSize:9}}>{fn2[f]||""}</div></div>);})}</div>
+          <p style={{color:"#475569",fontSize:10,marginTop:10}}>1=Thumb · 2=Index · 3=Middle · 4=Ring · 5=Pinky</p>
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Interval Breakdown</div><div style={{display:"flex",flexDirection:"column",gap:9}}>{chord.td.iv.map((iv,i)=>{const info=IE[iv];return(<div key={i} style={{display:"flex",gap:11,alignItems:"flex-start"}}><div style={{minWidth:40,height:40,borderRadius:8,background:(info?.color||"#9ca3af")+"22",border:`2px solid ${info?.color||"#9ca3af"}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}><span style={{color:info?.color||"#9ca3af",fontWeight:800,fontSize:11}}>{rn[i]?.note}</span><span style={{color:info?.color||"#9ca3af",fontSize:8}}>{iv}</span></div><div><div style={{fontWeight:600,color:"#f1f5f9",fontSize:13}}>{rn[i]?.note} — {info?.full||iv}</div><div style={{color:"#94a3b8",fontSize:12,marginTop:1}}>{info?.why}</div></div></div>);})}</div></div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"14px 18px",borderLeft:"4px solid #a78bfa"}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:5}}>Why It Works</div><p style={{color:"#c4b5fd",fontSize:13,lineHeight:1.6}}>{chord.td.t}</p></div>
+      </>}
+    </div>
+  );
+}
+
+function ScaleView(){
+  const [si,setSi]=useState(""),[scale,setScale]=useState(null),[se,setSe]=useState("");
+  const [mode,setMode]=useState(null),[selCh,setSelCh]=useState(null);
+  const [from,setFrom]=useState(null),[to,setTo]=useState(null);
+  const EX=["C maj","A min","G mix","D dor","E blues","F pmin","Bb pmaj","B hmin"];
+  const sub=()=>{const p=parseScale(si);if(!p){setSe('Not recognized. Try "C maj", "A min", "G blues"…');return;}setSe("");setScale(p);setMode(null);setSelCh(null);setFrom(null);setTo(null);};
+  const sd=useMemo(()=>{
+    if(!scale)return null;
+    const info=SCALES[scale.type],ri=NI(scale.root);
+    const notes=info.intervals.map(iv=>NN(ri+iv));
+    const chords=notes.map((n,i)=>({root:n,suf:info.ct[i]||"",deg:info.deg[i],dn:`${n}${info.ct[i]||""}`}));
+    return{info,notes,chords,midi:buildMidi(notes),cols:notes.map((_,i)=>ICOLS[i%ICOLS.length])};
+  },[scale]);
+  const pc=useMemo(()=>{if(!from||!to||!scale)return[];return computePassingChords(from.root,from.suf,to.root,to.suf,scale.root,scale.type);},[from,to,scale]);
+  const gpc=useMemo(()=>{if(!selCh||!scale)return[];return computeGeneralPassingChords(selCh.root,selCh.suf,scale.root,scale.type);},[selCh,scale]);
+  const tagColor=t=>{
+    if(t==='diatonic') return '#34d399';
+    if(t==='secondary_dominant') return '#facc15';
+    if(t==='borrowed') return '#a78bfa';
+    return '#f87171'; // chromatic
+  };
+  const tagBg=t=>{
+    if(t==='diatonic') return '#052e16';
+    if(t==='secondary_dominant') return '#422006';
+    if(t==='borrowed') return '#2e1065';
+    return '#450a0a'; // chromatic
+  };
+  const PCCard=({p,i})=>(
+    <div style={{background:"#0f172a",borderRadius:10,padding:"12px 14px",borderLeft:`4px solid ${ICOLS[i%ICOLS.length]}`}}>
+      <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:5,marginBottom:4}}>
+        <span style={{color:ICOLS[i%ICOLS.length],fontWeight:700,fontSize:13}}>{p.slash?`${p.root}${p.suf}/${p.slash}`:`${p.root}${p.suf}`} — {p.name}</span>
+        <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center"}}>
+          {p.scaleTag&&<span style={{padding:"2px 7px",borderRadius:20,background:tagBg(p.scaleTag),color:tagColor(p.scaleTag),fontSize:10,fontWeight:700,border:`1px solid ${tagColor(p.scaleTag)}55`}}>{p.scaleTag==='secondary_dominant'?'Sec. Dom':p.scaleTag.charAt(0).toUpperCase()+p.scaleTag.slice(1)}</span>}
+          <span style={{padding:"2px 8px",borderRadius:20,background:ICOLS[i%ICOLS.length]+"22",color:ICOLS[i%ICOLS.length],fontSize:10,fontWeight:600}}>{p.vibeTag}</span>
+          {p.smoothness&&<span style={{padding:"2px 7px",borderRadius:20,background:"#0f172a",color:"#64748b",fontSize:10}}>VL: {p.smoothness}</span>}
+        </div>
+      </div>
+      <p style={{color:"#94a3b8",fontSize:12,marginBottom:6,lineHeight:1.5}}>{p.description}</p>
+      {(p.fromContext||p.toContext)&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:8}}>{p.fromContext&&<span style={{fontSize:10,color:"#60a5fa",background:"#1e3a5f",padding:"2px 8px",borderRadius:20}}>{p.fromContext}</span>}{p.toContext&&<span style={{fontSize:10,color:"#34d399",background:"#052e16",padding:"2px 8px",borderRadius:20}}>{p.toContext}</span>}</div>}
+      <MiniChordKbd root={p.root} suf={p.suf} slash={p.slash||null} color={ICOLS[i%ICOLS.length]}/>
+    </div>
+  );
+  const intDesc=(fR,tR)=>{const fi=NI(fR),ti=NI(tR);const up=(ti-fi+12)%12,dn=(fi-ti+12)%12;return up<=dn?`+${up} semitone${up===1?"":"s"} up`:`-${dn} semitone${dn===1?"":"s"} down`;};
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      {!scale?(
+        <div style={{background:"#1e293b",borderRadius:12,padding:"18px"}}>
+          <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:5}}>Enter a Scale</div>
+          <p style={{color:"#475569",fontSize:12,marginBottom:12}}>e.g. <b style={{color:"#f1f5f9"}}>C maj</b>, <b style={{color:"#f1f5f9"}}>A min</b>, <b style={{color:"#f1f5f9"}}>G blues</b>, <b style={{color:"#f1f5f9"}}>D dor</b>, <b style={{color:"#f1f5f9"}}>E mix</b>, <b style={{color:"#f1f5f9"}}>F pmin</b>, <b style={{color:"#f1f5f9"}}>B hmin</b></p>
+          <div style={{display:"flex",gap:10,marginBottom:9}}><input value={si} onChange={e=>setSi(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sub()} placeholder="e.g. C maj…" style={{flex:1,padding:"11px 14px",borderRadius:10,border:"1px solid #334155",background:"#0f172a",color:"#f1f5f9",fontSize:15,outline:"none"}}/><button onClick={sub} style={{padding:"11px 22px",borderRadius:10,background:"#f97316",color:"#fff",border:"none",fontWeight:700,fontSize:14}}>Go</button></div>
+          {se&&<div style={{background:"#450a0a",border:"1px solid #ef4444",borderRadius:9,padding:"10px 14px",color:"#fca5a5",marginBottom:9}}>{se}</div>}
+          <div style={{display:"flex",flexWrap:"wrap",gap:6}}>{EX.map(ex=><button key={ex} onClick={()=>setSi(ex)} style={{padding:"4px 10px",borderRadius:20,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:12}}>{ex}</button>)}</div>
+        </div>
+      ):<>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #f97316"}}>
+          <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8}}>
+            <div><h3 style={{fontSize:19,fontWeight:700,marginBottom:7}}>{scale.root} {sd.info.name}</h3><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{sd.notes.map((n,i)=><span key={i} style={{padding:"3px 10px",borderRadius:20,background:"#0f172a",border:`2px solid ${sd.cols[i]}`,color:sd.cols[i],fontWeight:700,fontSize:12}}>{n}</span>)}</div></div>
+            <button onClick={()=>{setScale(null);setSi("");}} style={{padding:"5px 11px",borderRadius:8,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:12}}>← Change</button>
+          </div>
+        </div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Scale on Keyboard</div><PianoKbd midiNotes={sd.midi} colors={sd.cols}/></div>
+        <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px"}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:10}}>Chords in Scale</div><div style={{display:"flex",flexWrap:"wrap",gap:9}}>{sd.chords.map((ch,i)=><div key={i} style={{textAlign:"center"}}><div style={{fontSize:9,color:sd.cols[i],marginBottom:3,fontWeight:600}}>{ch.deg}</div><div style={{padding:"4px 11px",borderRadius:9,background:"#0f172a",border:`2px solid ${sd.cols[i]}`,color:sd.cols[i],fontWeight:700,fontSize:12}}>{ch.dn}</div></div>)}</div></div>
+        {!mode&&(
+          <div style={{background:"#1e293b",borderRadius:12,padding:"18px"}}>
+            <div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>Explore Passing Chords</div>
+            <div style={{background:"#0f172a",borderRadius:9,padding:"9px 13px",marginBottom:12,borderLeft:"3px solid #34d399"}}><span style={{color:"#34d399",fontWeight:700,fontSize:11}}>✶ Scale-Aware Engine: </span><span style={{color:"#64748b",fontSize:11}}>Results are specific to your chosen transition and scale. <span style={{color:"#34d399"}}>Diatonic</span> chords ranked first, <span style={{color:"#a78bfa"}}>Borrowed</span> clearly labelled.</span></div>
+            <div style={{display:"flex",gap:11,flexWrap:"wrap"}}>
+              <button onClick={()=>{setMode("s");setFrom(null);setTo(null);}} style={{flex:"1 1 170px",padding:"14px",borderRadius:11,background:"#0f172a",border:"2px solid #a78bfa",color:"#a78bfa",fontWeight:700,fontSize:13,textAlign:"left",cursor:"pointer"}}>🎯 Specific: Chord → Chord<div style={{fontWeight:400,fontSize:11,color:"#64748b",marginTop:3}}>Pick two chords from this scale — get passing chords tuned to that exact transition</div></button>
+              <button onClick={()=>{setMode("g");setSelCh(null);}} style={{flex:"1 1 170px",padding:"14px",borderRadius:11,background:"#0f172a",border:"2px solid #34d399",color:"#34d399",fontWeight:700,fontSize:13,textAlign:"left",cursor:"pointer"}}>🌐 General: Any destination<div style={{fontWeight:400,fontSize:11,color:"#64748b",marginTop:3}}>Pick a target chord — see all approaches filtered to this scale</div></button>
+            </div>
+          </div>
+        )}
+        {mode==="s"&&(
+          <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #a78bfa"}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1}}>Specific Transition</div><button onClick={()=>setMode(null)} style={{padding:"3px 9px",borderRadius:7,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:11}}>← Back</button></div>
+            <p style={{color:from?"#34d399":"#f97316",fontWeight:600,fontSize:12,marginBottom:7}}>{from?`✓ FROM: ${from.dn}`:"Step 1 — Select FROM chord:"}</p>
+            {!from&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10}}>{sd.chords.map((ch,i)=><button key={i} onClick={()=>setFrom(ch)} style={{padding:"4px 11px",borderRadius:9,background:"#0f172a",border:`2px solid ${sd.cols[i]}`,color:sd.cols[i],fontWeight:700,fontSize:12}}>{ch.dn}</button>)}</div>}
+            {from&&<>
+              <p style={{color:to?"#34d399":"#f97316",fontWeight:600,fontSize:12,marginBottom:7}}>{to?`✓ TO: ${to.dn}`:"Step 2 — Select TO chord:"}</p>
+              {!to&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10}}>{sd.chords.filter(ch=>ch.dn!==from.dn).map((ch,i)=>{const ci=sd.chords.indexOf(ch);return<button key={i} onClick={()=>setTo(ch)} style={{padding:"4px 11px",borderRadius:9,background:"#0f172a",border:`2px solid ${sd.cols[ci]}`,color:sd.cols[ci],fontWeight:700,fontSize:12}}>{ch.dn}</button>;})}</div>}
+              {from&&to&&<button onClick={()=>{setFrom(null);setTo(null);}} style={{padding:"4px 11px",borderRadius:7,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:11,marginBottom:12}}>Reset</button>}
+            </>}
+            {from&&to&&(
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                <div style={{background:"#0f172a",borderRadius:9,padding:"10px 14px",borderLeft:"3px solid #a78bfa"}}>
+                  <h4 style={{fontSize:15,color:"#f8fafc",margin:"0 0 3px"}}>{from.dn} → {to.dn}</h4>
+                  <p style={{color:"#64748b",fontSize:11,margin:0}}>Passing chords for this transition in <strong style={{color:"#f1f5f9"}}>{scale.root} {sd.info.name}</strong>. Interval: {intDesc(from.root,to.root)}. <span style={{color:"#34d399"}}>Diatonic</span> options first.</p>
+                </div>
+                {pc.map((p,i)=><PCCard key={i} p={p} i={i}/>)}
+              </div>
+            )}
+          </div>
+        )}
+        {mode==="g"&&(
+          <div style={{background:"#1e293b",borderRadius:12,padding:"16px 20px",borderLeft:"4px solid #34d399"}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}><div style={{fontSize:12,color:"#94a3b8",textTransform:"uppercase",letterSpacing:1}}>General Approach</div><button onClick={()=>setMode(null)} style={{padding:"3px 9px",borderRadius:7,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:11}}>← Back</button></div>
+            <p style={{color:"#64748b",fontSize:12,marginBottom:10}}>Select a destination chord — get all passing approaches filtered to <strong style={{color:"#f1f5f9"}}>{scale.root} {sd.info.name}</strong>.</p>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>{sd.chords.map((ch,i)=><button key={i} onClick={()=>setSelCh(ch)} style={{padding:"4px 11px",borderRadius:9,background:selCh?.dn===ch.dn?sd.cols[i]:"#0f172a",border:`2px solid ${sd.cols[i]}`,color:selCh?.dn===ch.dn?"#111827":sd.cols[i],fontWeight:700,fontSize:12}}>{ch.deg} {ch.dn}</button>)}</div>
+            {selCh&&(
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                <div style={{background:"#0f172a",borderRadius:9,padding:"10px 14px",borderLeft:"3px solid #34d399"}}>
+                  <h4 style={{fontSize:15,color:"#f8fafc",margin:"0 0 3px"}}>Approaching {selCh.dn}</h4>
+                  <p style={{color:"#64748b",fontSize:11,margin:0}}>Passing chords approaching {selCh.dn} in <strong style={{color:"#f1f5f9"}}>{scale.root} {sd.info.name}</strong>. <span style={{color:"#34d399"}}>Diatonic</span> first, then <span style={{color:"#a78bfa"}}>Borrowed/Chromatic</span>.</p>
+                </div>
+                {gpc.map((p,i)=><PCCard key={i} p={p} i={i}/>)}
+              </div>
+            )}
+          </div>
+        )}
+      </>}
+    </div>
+  );
+}
+
+function App(){
+  const [section,setSection]=useState(null),[inst,setInst]=useState(null);
+  const home=()=>{setSection(null);setInst(null);};
+  if(!section&&!inst)return(
+    <div style={{minHeight:"100vh",background:"#0f172a",color:"#f1f5f9",fontFamily:"'Inter',sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px 16px"}}>
+      <div style={{textAlign:"center",marginBottom:44}}>
+        <div style={{fontSize:50,marginBottom:10}}>🎵</div>
+        <h1 style={{fontSize:34,fontWeight:800,marginBottom:7,background:"linear-gradient(90deg,#f97316,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Music Theory Hub</h1>
+        <p style={{color:"#64748b",fontSize:15}}>Chords, scales, and passing chords — guitar and piano.</p>
+        <p style={{color:"#334155",fontSize:12,marginTop:6}}>35+ chord types · visual selectors · slash chords · ♯/♭ toggle · enharmonic display</p>
+      </div>
+      <div style={{display:"flex",gap:20,flexWrap:"wrap",justifyContent:"center",width:"100%",maxWidth:660}}>
+        <div style={{flex:"1 1 280px",background:"#1e293b",borderRadius:18,padding:"26px",border:"1px solid #334155",cursor:"pointer"}} onClick={()=>setInst("guitar")}>
+          <div style={{fontSize:38,marginBottom:10}}>🎸</div>
+          <h2 style={{fontSize:21,fontWeight:700,marginBottom:5,color:"#f8fafc"}}>Guitar</h2>
+          <p style={{color:"#64748b",fontSize:13,marginBottom:16}}>Visual root + type selectors, fretboard, string-by-string analysis.</p>
+          <div style={{padding:"9px 13px",borderRadius:9,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:12}}>🎵 Chord Viewer</div>
+        </div>
+        <div style={{flex:"1 1 280px",background:"#1e293b",borderRadius:18,padding:"26px",border:"1px solid #334155",cursor:"pointer"}} onClick={()=>setInst("piano")}>
+          <div style={{fontSize:38,marginBottom:10}}>🎹</div>
+          <h2 style={{fontSize:21,fontWeight:700,marginBottom:5,color:"#f8fafc"}}>Piano / Keyboard</h2>
+          <p style={{color:"#64748b",fontSize:13,marginBottom:16}}>Full chord selector, slash chords, inversions, fingering, scale explorer.</p>
+          <div style={{padding:"9px 13px",borderRadius:9,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:12,marginBottom:7}}>🎵 Chord Viewer</div>
+          <div style={{padding:"9px 13px",borderRadius:9,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:12}}>🎼 Passing Chords</div>
+        </div>
+      </div>
+    </div>
+  );
+  if(inst&&!section){const isG=inst==="guitar";return(
+    <div style={{minHeight:"100vh",background:"#0f172a",color:"#f1f5f9",fontFamily:"'Inter',sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px 16px",position:"relative"}}>
+      <button onClick={home} style={{position:"absolute",top:22,left:22,padding:"7px 14px",borderRadius:9,background:"#1e293b",border:"1px solid #334155",color:"#94a3b8",fontSize:12}}>← Home</button>
+      <div style={{textAlign:"center",marginBottom:36}}>
+        <div style={{fontSize:42,marginBottom:8}}>{isG?"🎸":"🎹"}</div>
+        <h2 style={{fontSize:26,fontWeight:800,marginBottom:5}}>{isG?"Guitar":"Piano / Keyboard"}</h2>
+        <p style={{color:"#64748b",fontSize:13}}>Select a tool</p>
+      </div>
+      <div style={{display:"flex",gap:18,flexWrap:"wrap",justifyContent:"center",maxWidth:560,width:"100%"}}>
+        <div onClick={()=>setSection(isG?"guitar":"piano")} style={{flex:"1 1 200px",background:"#1e293b",borderRadius:15,padding:"22px",border:"2px solid #f97316",cursor:"pointer",textAlign:"center"}}>
+          <div style={{fontSize:30,marginBottom:7}}>🎵</div>
+          <h3 style={{fontSize:17,fontWeight:700,marginBottom:5,color:"#f97316"}}>Chord Viewer</h3>
+          <p style={{color:"#64748b",fontSize:12}}>Select root + type visually — see the {isG?"fretboard + string-by-string":"keyboard + inversions"}, intervals, and theory.</p>
+        </div>
+        {!isG&&<div onClick={()=>setSection("scale")} style={{flex:"1 1 200px",background:"#1e293b",borderRadius:15,padding:"22px",border:"2px solid #34d399",cursor:"pointer",textAlign:"center"}}>
+          <div style={{fontSize:30,marginBottom:7}}>🎼</div>
+          <h3 style={{fontSize:17,fontWeight:700,marginBottom:5,color:"#34d399"}}>Passing Chords</h3>
+          <p style={{color:"#64748b",fontSize:12}}>Enter a scale — get context-specific passing chords for any transition, filtered to your key.</p>
+        </div>}
+      </div>
+    </div>
+  );}
+  const titles={guitar:"🎸 Guitar Chord Viewer",piano:"🎹 Piano Chord Viewer",scale:"🎼 Passing Chords"};
+  return(
+    <div style={{minHeight:"100vh",background:"#0f172a",color:"#f1f5f9",fontFamily:"'Inter',sans-serif"}}>
+      <div style={{background:"#1e293b",borderBottom:"1px solid #334155",padding:"13px 20px",display:"flex",alignItems:"center",gap:14,position:"sticky",top:0,zIndex:10}}>
+        <button onClick={()=>setSection(null)} style={{padding:"5px 12px",borderRadius:8,background:"#0f172a",border:"1px solid #334155",color:"#94a3b8",fontSize:12}}>{section==="guitar"?"← Guitar":"← Piano"}</button>
+        <span style={{fontWeight:700,fontSize:15,color:"#f8fafc"}}>{titles[section]}</span>
+        <button onClick={home} style={{marginLeft:"auto",padding:"5px 12px",borderRadius:8,background:"#0f172a",border:"1px solid #334155",color:"#64748b",fontSize:11}}>🏠 Home</button>
+      </div>
+      <div style={{maxWidth:700,margin:"0 auto",padding:"20px 14px"}}>
+        {section==="guitar"&&<GuitarView/>}
+        {section==="piano"&&<PianoView/>}
+        {section==="scale"&&<ScaleView/>}
+      </div>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
